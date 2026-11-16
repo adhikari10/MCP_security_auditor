@@ -168,6 +168,25 @@ def test_long_section_is_split_and_parts_are_numbered():
         assert f"Paragraph {i}." in joined
 
 
+def test_size_limit_counts_the_section_name_too():
+    # What gets embedded is "section, newline, content", so a long
+    # heading path leaves less room for content.
+    heading = "A fairly long heading that eats into the budget " * 3
+    paragraphs = "\n\n".join("word " * 50 for _ in range(12))
+    chunks = chunk(f"## {heading}\n\n{paragraphs}\n", max_chars=1000)
+    assert len(chunks) > 1
+    assert max(len(embedding_text(c)) for c in chunks) <= 1000
+    assert all("(part " in c.section for c in chunks)
+
+
+def test_merging_counts_the_section_name_too():
+    one, two = "a" * 40, "b" * 40
+    text = f"## Top\n\n### One\n\n{one}\n\n### Two\n\n{two}\n"
+    # Content alone would fit in 100 (40 + 2 + 3 + 1 + 40 + sub headings), the name does not.
+    assert len(chunk(text, min_chars=90, max_chars=200)) == 1
+    assert len(chunk(text, min_chars=90, max_chars=100)) == 2
+
+
 def test_split_long_text_keeps_short_text_whole():
     assert split_long_text("short", 100) == ["short"]
 

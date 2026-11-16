@@ -37,7 +37,23 @@ open license, so its text is not in this repo. It has
 it and stores it in your local database only. If the download fails,
 ingest says so and carries on with the other sources.
 
-Its `sha256` is `null`, which means "not pinned": whatever the page says
-on the day you ingest is what gets stored. Ingest prints the hash it
-saw. Paste that into the manifest if you want ingest to refuse a changed
-page.
+Its `sha256` is `null`, which means "not pinned". The first ingest takes
+the page on trust and prints the hash it saw. After that, if the page
+hashes differently, ingest refuses it and keeps the old chunks until you
+either paste the new hash into the manifest or run
+`python -m auditor.rag.ingest --accept-changed`. Best practice: read the
+stored text once, then pin the hash.
+
+For web pages the hash is taken from the extracted text, not the raw
+HTML, because raw HTML often changes on every request while the article
+stays the same. Redirects are only followed on the same host over https.
+`must_contain` in the manifest is a quick check that the download is the
+article and not an error page.
+
+## Citation links
+
+For committed files, `url` is a GitHub permalink to the exact commit the
+text was copied from, so a citation always shows the text that was
+retrieved. The cost: when you update a document to a newer commit its
+`url` changes, and the old entry stays in the database until you run
+ingest with `--prune`. Ingest lists such leftovers every time it runs.

@@ -9,8 +9,9 @@ Two fixes on top of that:
   - Tiny sections (one or two sentences) carry too little meaning to
     search well, so they are merged with their neighbours.
   - Very long sections are split, because all-MiniLM-L6-v2 only reads
-    about 256 tokens (roughly 1000 to 1200 characters of English).
-    Anything after that is silently ignored by the model.
+    about 256 tokens (roughly 1000 characters of English). Anything
+    after that is silently ignored by the model. The section name is
+    embedded together with the content, so it counts towards the limit.
 
 Everything here is a pure function. No database, no model, no network.
 The text being chunked is untrusted data and is only ever cut and copied.
@@ -21,10 +22,19 @@ from dataclasses import dataclass
 
 ALLOWED_CATEGORIES = ("tool_poisoning", "excessive_agency", "secrets_exposure", "general")
 
-# Sizes are in characters. MAX_CHARS is tied to the embedding model's
-# 256 token limit, see the note at the top of this file.
+# Sizes are in characters.
+# MIN_CHARS applies to a chunk's content.
+# MAX_CHARS applies to what is actually embedded, which is the section
+# name plus the content (see embedding_text). It is tied to the model's
+# 256 token limit. 1000 is a cautious estimate (about 4 characters per
+# token), not a measured value. Check it with the real tokenizer.
 MIN_CHARS = 300
-MAX_CHARS = 1200
+MAX_CHARS = 1000
+
+# Room kept free for a " (part 12/12)" suffix when a section is split.
+_PART_SUFFIX_ROOM = len(" (part 99/99)")
+# A split piece is never forced below this, even under a very long heading.
+_MIN_SPLIT_BUDGET = 200
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 _FENCE = re.compile(r"^\s*(```|~~~)")
@@ -221,6 +231,10 @@ class _Block:
         more = len(self.parts) - 1
         return f"{name} (and {more} more)" if more else name
 
+    def embed_size(self) -> int:
+        # Same shape as embedding_text(): name, newline, content.
+        return len(self.name()) + 1 + self.size()
+
 
 def _can_merge(first: _Block, second: _Block, max_chars: int) -> bool:
     """Merge only close relatives: siblings, or a parent with its child."""
@@ -233,7 +247,7 @@ def _can_merge(first: _Block, second: _Block, max_chars: int) -> bool:
     if len(shared) < len(second.path) - 1 and shared != first.path:
         return False
     merged = _Block(shared, first.tag, first.parts + second.parts)
-    return merged.size() <= max_chars
+    return merged.embed_size() <= max_chars
 
 
 def _merge(first: _Block, second: _Block) -> _Block:
@@ -341,7 +355,13 @@ def chunk_markdown(
     chunks: list[Chunk] = []
     for block in blocks:
         section = block.name()
-        pieces = split_long_text(block.text(), max_chars)
+        # The limit covers section name plus content, because that is
+        # what the model reads. Only a heading of several hundred
+        # characters could push a piece past it.
+        budget = max(_MIN_SPLIT_BUDGET, max_chars - len(section) - 1)
+        if block.embed_size() > max_chars:
+            budget = max(_MIN_SPLIT_BUDGET, budget - _PART_SUFFIX_ROOM)
+        pieces = split_long_text(block.text(), budget)
         for n, piece in enumerate(pieces, start=1):
             name = section if len(pieces) == 1 else f"{section} (part {n}/{len(pieces)})"
             chunks.append(Chunk(source_url, name, block.tag[0], block.tag[1], piece))

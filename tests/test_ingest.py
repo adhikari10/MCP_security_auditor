@@ -17,6 +17,11 @@ from auditor.rag.embedder import EMBEDDING_DIM
 from auditor.rag.ingest import (
     Source,
     SourceError,
+    Stored,
+    build_chunks,
+    check_redirect,
+    check_unpinned_change,
+    chunk_rows,
     decide_action,
     html_to_markdown,
     ingest_source,
@@ -119,9 +124,12 @@ class FakeCursor:
         c = self.conn
         c.statements.append(sql)
         assert "%s" in sql or sql.startswith("SELECT url FROM sources ORDER BY"), f"unexpected raw SQL: {sql}"
-        if sql.startswith("SELECT sha256 FROM sources WHERE url"):
+        if sql.startswith("SELECT id, sha256, title, version FROM sources WHERE url"):
             row = c.sources.get(params[0])
-            self.rows = [(row["sha256"],)] if row else []
+            self.rows = [(row["id"], row["sha256"], row["title"], row["version"])] if row else []
+        elif sql.startswith("SELECT section, category, owasp_id, content FROM chunks WHERE source_id"):
+            self.rows = [(ch["section"], ch["category"], ch["owasp_id"], ch["content"])
+                         for ch in c.chunks if ch["source_id"] == params[0]]
         elif sql.startswith("INSERT INTO sources"):
             title, url, version, digest = params
             row = c.sources.get(url)
@@ -155,12 +163,51 @@ class FakeCursor:
 
 # ---------- pure helpers ----------
 
-def test_decide_action():
-    assert decide_action(None, "a") == "add"
-    assert decide_action("a", "a") == "skip"
-    assert decide_action("a", "b") == "update"
-    assert decide_action("a", "a", force=True) == "update"
-    assert decide_action(None, "a", force=True) == "add"
+def stored_for(source, doc, **overrides):
+    values = dict(sha256=sha(doc), title=source.title, version=source.version,
+                  chunks=chunk_rows(build_chunks(source, doc)))
+    values.update(overrides)
+    return Stored(**values)
+
+
+def test_decide_action_add_skip_update():
+    source = make_source()
+    chunks = build_chunks(source, DOC_V1)
+    same = stored_for(source, DOC_V1)
+    assert decide_action(None, source, sha(DOC_V1), chunks) == "add"
+    assert decide_action(same, source, sha(DOC_V1), chunks) == "skip"
+    assert decide_action(same, source, sha(DOC_V1), chunks, force=True) == "update"
+    assert decide_action(None, source, sha(DOC_V1), chunks, force=True) == "add"
+    assert decide_action(same, source, sha(DOC_V2), build_chunks(source, DOC_V2)) == "update"
+
+
+def test_decide_action_sees_changes_that_leave_the_document_hash_alone():
+    source = make_source()
+    chunks = build_chunks(source, DOC_V1)
+    digest = sha(DOC_V1)
+    # Title or version edited in the manifest.
+    assert decide_action(stored_for(source, DOC_V1, title="Old title"), source, digest, chunks) == "update"
+    assert decide_action(stored_for(source, DOC_V1, version="v0"), source, digest, chunks) == "update"
+    # Category, owasp_id or skip_sections edited in the manifest.
+    stored = stored_for(source, DOC_V1)
+    for edited in (make_source(category="general"), make_source(owasp_id=None), make_source(skip_sections=("Second",))):
+        assert decide_action(stored, edited, digest, build_chunks(edited, DOC_V1)) == "update"
+    # Chunking rules changed, so the stored rows no longer match.
+    old_rows = stored_for(source, DOC_V1, chunks=(("Doc", "tool_poisoning", "LLM01", "one big old chunk"),))
+    assert decide_action(old_rows, source, digest, chunks) == "update"
+
+
+def test_unpinned_source_that_changed_is_refused():
+    unpinned = make_source()
+    stored = stored_for(unpinned, DOC_V1)
+    check_unpinned_change(unpinned, None, sha(DOC_V2))  # first ingest: nothing to compare with
+    check_unpinned_change(unpinned, stored, sha(DOC_V1))  # same as last time
+    with pytest.raises(SourceError, match="not pinned") as error:
+        check_unpinned_change(unpinned, stored, sha(DOC_V2))
+    assert sha(DOC_V2) in str(error.value) and "--accept-changed" in str(error.value)
+    check_unpinned_change(unpinned, stored, sha(DOC_V2), accept_changed=True)
+    # A pinned source was already checked against the manifest in read_source.
+    check_unpinned_change(make_source(sha256=sha(DOC_V2)), stored, sha(DOC_V2))
 
 
 def test_to_pgvector_format():
@@ -184,6 +231,23 @@ def test_html_to_markdown_keeps_headings_and_text_and_drops_scripts():
     assert "- Show descriptions" in md and "- Pin versions" in md
     for gone in ("alert", "Home", "Copyright", "p{}", "<"):
         assert gone not in md
+
+
+def test_html_to_markdown_drops_text_a_browser_would_not_show():
+    html = (
+        "<html><body><h1>Title</h1><p>Visible one.</p>"
+        "<div style='color:red; display: none'>SECRET-A <p>nested SECRET-B</p></div>"
+        "<span hidden>SECRET-C</span>"
+        "<p aria-hidden='true'>SECRET-D</p>"
+        "<div style='visibility:hidden'>SECRET-E<br>still hidden SECRET-F</div>"
+        "<p>Visible two.<p>Visible three, after an unclosed paragraph.</p>"
+        "<div aria-hidden='false' style='display:block'>Visible four.</div>"
+        "</body></html>"
+    )
+    md = html_to_markdown(html)
+    assert "SECRET" not in md
+    for kept in ("Visible one.", "Visible two.", "Visible three", "Visible four."):
+        assert kept in md
 
 
 # ---------- manifest validation ----------
@@ -265,8 +329,30 @@ def test_read_source_fetches_and_hashes_raw_bytes(tmp_path):
 
     text, digest = read_source(make_source(), tmp_path, fetch=fake_fetch)
     assert calls == ["https://example.test/doc"]
-    assert digest == hashlib.sha256(html).hexdigest()
     assert text.startswith("# Title") and "<h1>" not in text
+    # For HTML the hash is taken from the extracted text, see the next test.
+    assert digest == sha(text)
+
+
+def test_html_hash_ignores_markup_noise_but_not_text_changes(tmp_path):
+    page = "<html><head><meta name='nonce' content='{n}'></head><body><h1>Title</h1><p>{body}</p></body></html>"
+    read = lambda n, body: read_source(make_source(), tmp_path, fetch=lambda url: page.format(n=n, body=body).encode())
+    assert read("111", "Body text.")[1] == read("222", "Body text.")[1]
+    assert read("111", "Body text.")[1] != read("111", "Other text.")[1]
+
+
+def test_non_html_download_is_hashed_as_raw_bytes(tmp_path):
+    raw = b"# Title\n\nPlain markdown.\n"
+    assert read_source(make_source(), tmp_path, fetch=lambda url: raw) == (raw.decode(), hashlib.sha256(raw).hexdigest())
+
+
+def test_read_source_rejects_a_page_without_the_expected_text(tmp_path):
+    source = make_source(must_contain=("Tool Poisoning",))
+    ok = b"<html><body><h1>Tool poisoning attacks</h1><p>Text.</p></body></html>"
+    assert "poisoning" in read_source(source, tmp_path, fetch=lambda url: ok)[0]
+    moved = b"<html><body><h1>Page moved</h1><p>Find us at our new home.</p></body></html>"
+    with pytest.raises(SourceError, match="expected text 'Tool Poisoning'"):
+        read_source(source, tmp_path, fetch=lambda url: moved)
 
 
 def test_read_source_pinned_fetch_refuses_changed_content(tmp_path):
@@ -280,13 +366,18 @@ def test_fetch_url_refuses_plain_http():
         ingest.fetch_url("http://example.test/doc")
 
 
+def patch_open(monkeypatch, opened):
+    """Replace the network call inside fetch_url. `opened` gets the request."""
+    monkeypatch.setattr(ingest.urllib.request.OpenerDirector, "open", lambda self, request, timeout=None: opened(request))
+
+
 def test_fetch_url_turns_network_errors_into_source_errors(monkeypatch):
     import urllib.error
 
-    def boom(*args, **kwargs):
+    def boom(request):
         raise urllib.error.URLError("no route")
 
-    monkeypatch.setattr(ingest.urllib.request, "urlopen", boom)
+    patch_open(monkeypatch, boom)
     with pytest.raises(SourceError, match="could not download"):
         ingest.fetch_url("https://example.test/doc")
 
@@ -305,9 +396,63 @@ def test_fetch_url_refuses_oversized_downloads(monkeypatch):
         def read(self, n):
             return b"x" * n
 
-    monkeypatch.setattr(ingest.urllib.request, "urlopen", lambda *a, **k: Response())
+    patch_open(monkeypatch, lambda request: Response())
     with pytest.raises(SourceError, match="larger than"):
         ingest.fetch_url("https://example.test/doc")
+
+
+def test_redirect_rule():
+    start = "https://example.test/doc"
+    check_redirect(start, "https://example.test/moved/doc")
+    check_redirect(start, "https://EXAMPLE.test:443/doc")
+    with pytest.raises(SourceError, match="non-https"):
+        check_redirect(start, "http://example.test/doc")
+    for other in ("https://evil.test/doc", "https://example.test.evil.test/doc", "https://sub.example.test/doc",
+                  "https://example.test@evil.test/doc"):
+        with pytest.raises(SourceError, match="another host"):
+            check_redirect(start, other)
+
+
+def test_redirect_handler_checks_every_hop():
+    import urllib.request
+
+    handler = ingest._SameHostHttpsRedirects("https://example.test/doc")
+    request = urllib.request.Request("https://example.test/doc")
+    # Same host, relative Location header: allowed, and a new request comes back.
+    follow = handler.redirect_request(request, None, 302, "Found", {}, "/moved")
+    assert follow.full_url == "https://example.test/moved"
+    # An http hop in the middle is refused even if a later hop would be https again.
+    with pytest.raises(SourceError, match="non-https"):
+        handler.redirect_request(request, None, 301, "Moved", {}, "http://example.test/doc")
+    with pytest.raises(SourceError, match="another host"):
+        handler.redirect_request(request, None, 302, "Found", {}, "https://evil.test/doc")
+
+
+def test_fetch_url_installs_the_redirect_handler_and_checks_the_final_url(monkeypatch):
+    seen = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def geturl(self):
+            return "https://evil.test/doc"
+
+        def read(self, n):
+            return b"text"
+
+    def fake_open(self, request, timeout=None):
+        seen["handlers"] = [type(h).__name__ for h in self.handlers]
+        return Response()
+
+    monkeypatch.setattr(ingest.urllib.request.OpenerDirector, "open", fake_open)
+    with pytest.raises(SourceError, match="another host"):
+        ingest.fetch_url("https://example.test/doc")
+    assert "_SameHostHttpsRedirects" in seen["handlers"]
+    assert "HTTPRedirectHandler" not in seen["handlers"]  # ours replaces the default one
 
 
 # ---------- ingest flow against the in-memory connection ----------
@@ -341,7 +486,7 @@ def test_changed_source_replaces_its_chunks_and_keeps_its_id():
     ingest_source(conn, other, DOC_V1, sha(DOC_V1), FakeEmbedder())
     source_id = conn.sources[source.url]["id"]
 
-    newer = make_source(version="v2")
+    newer = make_source(version="v2", sha256=sha(DOC_V2))
     assert ingest_source(conn, newer, DOC_V2, sha(DOC_V2), FakeEmbedder()) == ("update", 3)
     assert conn.sources[source.url] == {"id": source_id, "title": "Test doc", "version": "v2", "sha256": sha(DOC_V2)}
     mine = [c for c in conn.chunks if c["source_id"] == source_id]
@@ -364,7 +509,7 @@ def test_failure_while_writing_rolls_the_source_back():
 
     conn.fail_on_chunk_insert = True
     with pytest.raises(RuntimeError, match="database went away"):
-        ingest_source(conn, source, DOC_V2, sha(DOC_V2), FakeEmbedder())
+        ingest_source(conn, make_source(sha256=sha(DOC_V2)), DOC_V2, sha(DOC_V2), FakeEmbedder())
     # Old hash and old chunks are still there, so the next run retries.
     assert (conn.sources, conn.chunks) == before
 
@@ -387,8 +532,40 @@ def test_document_without_chunks_keeps_existing_data():
     conn, source = FakeConn(), make_source()
     ingest_source(conn, source, DOC_V1, sha(DOC_V1), FakeEmbedder())
     with pytest.raises(SourceError, match="no chunks"):
-        ingest_source(conn, source, "", sha(""), FakeEmbedder())
+        ingest_source(conn, source, "", sha(""), FakeEmbedder(), accept_changed=True)
     assert len(conn.chunks) == 2
+
+
+def test_manifest_edit_reingests_even_though_the_document_is_unchanged():
+    conn, source = FakeConn(), make_source()
+    ingest_source(conn, source, DOC_V1, sha(DOC_V1), FakeEmbedder())
+    assert ingest_source(conn, source, DOC_V1, sha(DOC_V1), FailingEmbedder()) == ("skip", 0)
+
+    retagged = make_source(category="general", owasp_id=None)
+    assert ingest_source(conn, retagged, DOC_V1, sha(DOC_V1), FakeEmbedder()) == ("update", 2)
+    assert {(c["category"], c["owasp_id"]) for c in conn.chunks} == {("general", None)}
+
+    trimmed = make_source(category="general", owasp_id=None, skip_sections=("Second",))
+    assert ingest_source(conn, trimmed, DOC_V1, sha(DOC_V1), FakeEmbedder()) == ("update", 1)
+    assert [c["section"] for c in conn.chunks] == ["Doc > First"]
+
+    renamed = make_source(category="general", owasp_id=None, skip_sections=("Second",), title="New title", version="v9")
+    assert ingest_source(conn, renamed, DOC_V1, sha(DOC_V1), FakeEmbedder()) == ("update", 1)
+    assert conn.sources[source.url]["title"] == "New title" and conn.sources[source.url]["version"] == "v9"
+    assert ingest_source(conn, renamed, DOC_V1, sha(DOC_V1), FailingEmbedder()) == ("skip", 0)
+
+
+def test_changed_unpinned_source_keeps_old_chunks_until_accepted():
+    conn, source = FakeConn(), make_source()
+    ingest_source(conn, source, DOC_V1, sha(DOC_V1), FakeEmbedder())
+    before = (copy.deepcopy(conn.sources), copy.deepcopy(conn.chunks))
+
+    with pytest.raises(SourceError, match="not pinned"):
+        ingest_source(conn, source, DOC_V2, sha(DOC_V2), FakeEmbedder())
+    assert (conn.sources, conn.chunks) == before
+
+    assert ingest_source(conn, source, DOC_V2, sha(DOC_V2), FakeEmbedder(), accept_changed=True) == ("update", 3)
+    assert conn.sources[source.url]["sha256"] == sha(DOC_V2)
 
 
 def test_all_statements_are_parameterized_and_free_of_document_text():
@@ -441,6 +618,28 @@ def test_run_reports_a_failed_fetch_and_still_ingests_the_rest(tmp_path):
     text = "\n".join(lines)
     assert "FAILED     Remote doc: could not download" in text
     assert "downloaded at ingest" in text
+
+
+def test_run_refuses_a_changed_unpinned_page_and_says_how_to_accept_it(tmp_path):
+    _, remote = write_kb(tmp_path)
+    conn, lines = FakeConn(), []
+    run(conn, [remote], FakeEmbedder(), tmp_path, lambda url: DOC_V1.encode(), out=lines.append)
+
+    lines.clear()
+    changed = lambda url: DOC_V2.encode()
+    assert run(conn, [remote], FakeEmbedder(), tmp_path, changed, out=lines.append) == 1
+    assert len(conn.chunks) == 2  # the old chunks are still there
+    assert "FAILED     Remote doc" in lines[0] and sha(DOC_V2) in lines[0] and "--accept-changed" in lines[0]
+
+    assert run(conn, [remote], FakeEmbedder(), tmp_path, changed, accept_changed=True, out=lines.append) == 0
+    assert len(conn.chunks) == 3
+
+    # Pinning the new hash in the manifest works too.
+    conn2 = FakeConn()
+    run(conn2, [remote], FakeEmbedder(), tmp_path, lambda url: DOC_V1.encode(), out=lines.append)
+    pinned = make_source(url=remote.url, title=remote.title, sha256=sha(DOC_V2))
+    assert run(conn2, [pinned], FakeEmbedder(), tmp_path, changed, out=lines.append) == 0
+    assert len(conn2.chunks) == 3
 
 
 def test_run_refuses_a_tampered_file(tmp_path):
@@ -531,8 +730,14 @@ def test_db_add_skip_update(conn):
         ("Doc > First", "tool_poisoning", "LLM01"), ("Doc > Second", "tool_poisoning", "LLM01")]
 
     assert ingest_source(conn, source, DOC_V1, sha(DOC_V1), FailingEmbedder()) == ("skip", 0)
-    assert ingest_source(conn, source, DOC_V2, sha(DOC_V2), FakeEmbedder()) == ("update", 3)
+    with pytest.raises(SourceError, match="not pinned"):
+        ingest_source(conn, source, DOC_V2, sha(DOC_V2), FakeEmbedder())
+    pinned = make_source(url=source.url, sha256=sha(DOC_V2))
+    assert ingest_source(conn, pinned, DOC_V2, sha(DOC_V2), FakeEmbedder()) == ("update", 3)
     assert len(db_chunks(conn, source.url)) == 3
+    retagged = make_source(url=source.url, sha256=sha(DOC_V2), category="general", owasp_id=None)
+    assert ingest_source(conn, retagged, DOC_V2, sha(DOC_V2), FakeEmbedder()) == ("update", 3)
+    assert {row[1:] for row in db_chunks(conn, source.url)} == {("general", None)}
 
     with conn.cursor() as cur:
         cur.execute("SELECT count(*), max(sha256) FROM sources WHERE url = %s", (source.url,))

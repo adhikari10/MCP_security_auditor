@@ -45,6 +45,21 @@ def test_sha256_of_committed_files_matches_manifest():
         assert hashlib.sha256(data).hexdigest() == source.sha256, f"{source.file} does not match the manifest"
 
 
+def test_citation_url_points_at_the_same_commit_as_the_committed_text():
+    raw = json.loads((KB_DIR / MANIFEST_NAME).read_text(encoding="utf-8"))
+    checked = 0
+    for entry in raw["sources"]:
+        if not entry.get("file"):
+            continue
+        # .../<owner>/<repo>/<40 hex commit>/<path> on raw.githubusercontent.com
+        owner, repo, commit, path = entry["retrieved_from"].split("/", 6)[3:]
+        assert len(commit) == 40
+        assert entry["url"] == f"https://github.com/{owner}/{repo}/blob/{commit}/{path}"
+        assert commit[:12] in entry["version"]
+        checked += 1
+    assert checked >= 4
+
+
 def test_no_unlisted_documents_in_kb():
     listed = {(KB_DIR / s.file).resolve() for s in committed()}
     allowed_extra = {(KB_DIR / MANIFEST_NAME).resolve(), (KB_DIR / "README.md").resolve()}
@@ -77,7 +92,8 @@ def test_real_documents_chunk_cleanly():
         for c in chunks:
             assert c.source_url == source.url
             assert c.category in ALLOWED_CATEGORIES
-            assert len(c.content) <= MAX_CHARS
+            # The limit is on what the model reads: section name plus content.
+            assert len(embedding_text(c)) <= MAX_CHARS, c.section
             assert "```mermaid" not in c.content
             assert embedding_text(c).strip()
             seen_categories.add(c.category)

@@ -3,7 +3,7 @@
   "sources": [
     {
       "title": "OWASP Top 10 for LLM Applications 2025: LLM01 Prompt Injection",
-      "url": "https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/main/2_0_vulns/LLM01_PromptInjection.md",
+      "url": "https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM01_PromptInjection.md",
       "version": "2025 (repo commit 99f4395589bd)",
       "license": "CC-BY-SA-4.0",
       "attribution": "OWASP Top 10 for LLM Applications 2025, by the OWASP GenAI Security Project. Unmodified copy.",
@@ -16,7 +16,7 @@
     },
     {
       "title": "OWASP Top 10 for LLM Applications 2025: LLM02 Sensitive Information Disclosure",
-      "url": "https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/main/2_0_vulns/LLM02_SensitiveInformationDisclosure.md",
+      "url": "https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM02_SensitiveInformationDisclosure.md",
       "version": "2025 (repo commit 99f4395589bd)",
       "license": "CC-BY-SA-4.0",
       "attribution": "OWASP Top 10 for LLM Applications 2025, by the OWASP GenAI Security Project. Unmodified copy.",
@@ -29,7 +29,7 @@
     },
     {
       "title": "OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency",
-      "url": "https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/main/2_0_vulns/LLM06_ExcessiveAgency.md",
+      "url": "https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md",
       "version": "2025 (repo commit 99f4395589bd)",
       "license": "CC-BY-SA-4.0",
       "attribution": "OWASP Top 10 for LLM Applications 2025, by the OWASP GenAI Security Project. Unmodified copy.",
@@ -42,7 +42,7 @@
     },
     {
       "title": "Model Context Protocol: Security Best Practices",
-      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/docs/2026-07-28/tutorials/security/security_best_practices.mdx",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practices.mdx",
       "version": "2026-07-28 (repo commit ac00313ff7f5)",
       "license": "CC-BY-4.0 (documentation; older contributions MIT, see the LICENSE file in the source repo)",
       "attribution": "Model Context Protocol documentation. Copyright Model Context Protocol a Series of LF Projects, LLC. Unmodified copy.",
@@ -66,6 +66,7 @@
       "sha256": null,
       "category": "tool_poisoning",
       "owasp_id": "LLM01",
+      "must_contain": ["Tool Poisoning"],
       "skip_sections": ["About Invariant"]
     }
   ]

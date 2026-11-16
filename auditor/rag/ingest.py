@@ -6,11 +6,20 @@ Run from the project root, with the database up:
     python -m auditor.rag.ingest --force    # rebuild every source
     python -m auditor.rag.ingest --prune    # also delete sources no longer in the manifest
 
-Safe to run again and again. For each source it compares the SHA-256 of
-the document with the one stored in the database:
-  - same hash    -> skipped, nothing is touched
-  - new source   -> chunked, embedded, inserted
-  - changed hash -> old chunks deleted and new ones inserted
+    python -m auditor.rag.ingest --accept-changed   # see "unpinned sources" below
+
+Safe to run again and again. For each source it chunks the document and
+compares the result with what the database already holds (hash, title,
+version and every chunk's section, tags and text):
+  - identical    -> skipped, nothing is touched and the model is not loaded
+  - new source   -> embedded and inserted
+  - anything differs (document, manifest tags or chunking rules)
+                 -> old chunks deleted and new ones inserted
+
+Unpinned sources: a fetch_at_ingest source with "sha256": null is taken
+on trust the first time. After that, if the page hashes differently,
+ingest refuses it and keeps the old chunks until you pin the new hash in
+the manifest or pass --accept-changed.
 Each source is written in one transaction, so a crash half way never
 leaves a source with half of its chunks.
 
@@ -28,6 +37,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 from auditor.rag.chunker import Chunk, SectionRule, chunk_markdown, embedding_text, validate_category
 from auditor.rag.embedder import Embedder, check_vectors, get_embedder
@@ -59,6 +69,7 @@ class Source:
     attribution: str = ""
     section_rules: tuple[SectionRule, ...] = field(default_factory=tuple)
     skip_sections: tuple[str, ...] = field(default_factory=tuple)
+    must_contain: tuple[str, ...] = field(default_factory=tuple)
 
 
 # ---------- manifest ----------
@@ -123,6 +134,7 @@ def parse_manifest(data: dict) -> list[Source]:
             attribution=entry.get("attribution", ""),
             section_rules=rules,
             skip_sections=tuple(entry.get("skip_sections", [])),
+            must_contain=tuple(entry.get("must_contain", [])),
         ))
     return sources
 
@@ -144,27 +156,58 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+_HIDDEN_STYLE = re.compile(r"(display\s*:\s*none|visibility\s*:\s*hidden)", re.IGNORECASE)
+
+
 class _HtmlToMarkdown(HTMLParser):
     """A small HTML to markdown converter for fetched web pages.
 
     Keeps headings and readable text, which is all the chunker needs.
-    Scripts, styles and page furniture are dropped.
+    Scripts, styles and page furniture are dropped. So is anything a
+    browser would not show (the hidden attribute, aria-hidden, inline
+    display:none or visibility:hidden), because text a human reader
+    cannot see is a classic place to hide instructions.
+
+    Limit: hiding done through a CSS class or a stylesheet is not
+    detected. The hash pin in the manifest is the real protection.
     """
 
     SKIP = {"script", "style", "noscript", "svg", "nav", "footer", "header", "form", "head", "template", "iframe"}
-    BLOCK = {"p", "div", "section", "article", "ul", "ol", "blockquote", "pre", "table", "tr", "br", "figure"}
+    BLOCK = {"p", "div", "section", "article", "ul", "ol", "blockquote", "pre", "table", "tr", "figure"}
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.out: list[str] = []
-        self.skip_depth = 0
+        self.stack: list[tuple[str, bool]] = []  # (tag, hides its content)
+        self.hidden = 0  # how many open elements hide their content
+
+    @staticmethod
+    def _hides(tag: str, attrs) -> bool:
+        if tag in _HtmlToMarkdown.SKIP:
+            return True
+        for name, value in attrs:
+            name = (name or "").lower()
+            if name == "hidden":
+                return True
+            if name == "aria-hidden" and (value or "").strip().lower() == "true":
+                return True
+            if name == "style" and _HIDDEN_STYLE.search(value or ""):
+                return True
+        return False
 
     def handle_starttag(self, tag, attrs):
-        if tag in self.SKIP:
-            self.skip_depth += 1
-        elif self.skip_depth:
+        if tag in self.VOID:
+            if tag == "br" and not self.hidden:
+                self.out.append("\n")
             return
-        elif re.fullmatch(r"h[1-6]", tag):
+        hides = self._hides(tag, attrs)
+        self.stack.append((tag, hides))
+        if hides:
+            self.hidden += 1
+        if self.hidden:
+            return
+        if re.fullmatch(r"h[1-6]", tag):
             self.out.append("\n\n" + "#" * int(tag[1]) + " ")
         elif tag == "li":
             self.out.append("\n- ")
@@ -172,15 +215,22 @@ class _HtmlToMarkdown(HTMLParser):
             self.out.append("\n\n")
 
     def handle_endtag(self, tag):
-        if tag in self.SKIP:
-            self.skip_depth = max(0, self.skip_depth - 1)
-        elif self.skip_depth:
+        if tag in self.VOID or not any(open_tag == tag for open_tag, _ in self.stack):
             return
-        elif re.fullmatch(r"h[1-6]", tag) or tag in self.BLOCK:
+        was_hidden = bool(self.hidden)
+        # Close everything up to and including the matching tag. Real
+        # pages often leave <p> or <li> open.
+        while self.stack:
+            open_tag, hides = self.stack.pop()
+            if hides:
+                self.hidden -= 1
+            if open_tag == tag:
+                break
+        if not was_hidden and (re.fullmatch(r"h[1-6]", tag) or tag in self.BLOCK):
             self.out.append("\n\n")
 
     def handle_data(self, data):
-        if not self.skip_depth:
+        if not self.hidden:
             self.out.append(data)
 
 
@@ -200,15 +250,44 @@ def looks_like_html(text: str) -> bool:
     return "<!doctype html" in head or "<html" in head
 
 
+def check_redirect(original_url: str, new_url: str) -> None:
+    """Allow a redirect only if it stays on https and on the same host.
+
+    The manifest names one host on purpose. A redirect to another host
+    means we would ingest text from a place nobody reviewed, and an http
+    hop means the text could be changed on the way.
+    """
+    old, new = urlsplit(original_url), urlsplit(new_url)
+    if new.scheme != "https":
+        raise SourceError(f"refusing redirect to a non-https url: {new_url}")
+    if (new.hostname or "").lower() != (old.hostname or "").lower():
+        raise SourceError(
+            f"refusing redirect from {old.hostname} to another host: {new_url}. "
+            "If the document really moved, review it and update the url in the manifest."
+        )
+
+
+class _SameHostHttpsRedirects(urllib.request.HTTPRedirectHandler):
+    """Checks every hop of a redirect chain, not just where it ends."""
+
+    def __init__(self, original_url: str):
+        self.original_url = original_url
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urljoin(req.full_url, newurl)
+        check_redirect(self.original_url, target)
+        return super().redirect_request(req, fp, code, msg, headers, target)
+
+
 def fetch_url(url: str) -> bytes:
     """Download one document. Raises SourceError with a readable reason."""
     if not url.startswith("https://"):
         raise SourceError(f"refusing to fetch a non-https url: {url}")
     request = urllib.request.Request(url, headers={"User-Agent": "kb-ingest/1.0"})
+    opener = urllib.request.build_opener(_SameHostHttpsRedirects(url))
     try:
-        with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
-            if not response.geturl().startswith("https://"):
-                raise SourceError(f"redirected to a non-https url: {response.geturl()}")
+        with opener.open(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
+            check_redirect(url, response.geturl())
             data = response.read(FETCH_MAX_BYTES + 1)
     except SourceError:
         raise
@@ -222,10 +301,14 @@ def fetch_url(url: str) -> bytes:
 
 
 def read_source(source: Source, kb_dir: Path = KB_DIR, fetch=fetch_url) -> tuple[str, str]:
-    """Return (markdown text, sha256 of the raw bytes) for one source.
+    """Return (markdown text, sha256) for one source.
 
-    The hash is always taken from the raw bytes, before any cleaning, so
-    it can be checked against the file or the download with sha256sum.
+    What gets hashed:
+      - committed files and non-HTML downloads: the raw bytes, so the
+        hash can be checked with sha256sum.
+      - HTML pages: the text after conversion to markdown. Raw HTML often
+        changes on every request (tokens, timestamps, ad markup) while
+        the article stays the same, so a raw hash could never be pinned.
     """
     if source.fetch_at_ingest:
         raw = fetch(source.url)
@@ -236,19 +319,31 @@ def read_source(source: Source, kb_dir: Path = KB_DIR, fetch=fetch_url) -> tuple
         except OSError as e:
             raise SourceError(f"cannot read {path}: {e}") from e
 
-    digest = sha256_hex(raw)
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise SourceError(f"document is not valid UTF-8: {e}") from e
+
+    if looks_like_html(text):
+        text = html_to_markdown(text)
+        digest = sha256_hex(text.encode("utf-8"))
+    else:
+        digest = sha256_hex(raw)
+
     if source.sha256 is not None and digest != source.sha256:
         raise SourceError(
             f"sha256 mismatch. Manifest says {source.sha256}, document is {digest}. "
             "The document changed. If that is expected, review it and update the manifest."
         )
 
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError as e:
-        raise SourceError(f"document is not valid UTF-8: {e}") from e
-    if looks_like_html(text):
-        text = html_to_markdown(text)
+    # A cheap check that we got the article and not an error page, a
+    # login wall or a "this page has moved" notice.
+    for phrase in source.must_contain:
+        if phrase.lower() not in text.lower():
+            raise SourceError(
+                f"document does not contain the expected text '{phrase}'. "
+                "It may be an error page or the page may have moved."
+            )
     return text, digest
 
 
@@ -265,13 +360,71 @@ def build_chunks(source: Source, text: str) -> list[Chunk]:
 
 # ---------- database ----------
 
-def decide_action(stored_sha256: str | None, new_sha256: str, force: bool = False) -> str:
-    """What to do with a source: 'add', 'update' or 'skip'."""
-    if stored_sha256 is None:
+ChunkRow = tuple[str, str, str | None, str]  # section, category, owasp_id, content
+
+
+@dataclass(frozen=True)
+class Stored:
+    """What the database currently holds for one source."""
+
+    sha256: str
+    title: str
+    version: str
+    chunks: tuple[ChunkRow, ...]
+
+
+def chunk_rows(chunks: list[Chunk]) -> tuple[ChunkRow, ...]:
+    return tuple((c.section, c.category, c.owasp_id, c.content) for c in chunks)
+
+
+def load_stored(conn, url: str) -> Stored | None:
+    with conn.cursor() as cur:
+        cur.execute("SELECT id, sha256, title, version FROM sources WHERE url = %s", (url,))
+        row = cur.fetchone()
+        if row is None:
+            return None
+        cur.execute(
+            "SELECT section, category, owasp_id, content FROM chunks WHERE source_id = %s ORDER BY id",
+            (row[0],),
+        )
+        rows = tuple(tuple(r) for r in cur.fetchall())
+    return Stored(sha256=row[1], title=row[2], version=row[3], chunks=rows)
+
+
+def decide_action(stored: Stored | None, source: Source, sha256: str, chunks: list[Chunk], force: bool = False) -> str:
+    """What to do with a source: 'add', 'update' or 'skip'.
+
+    Skip only when the database already holds exactly what this run
+    would write. Comparing the chunks themselves (not just the document
+    hash) means a manifest edit, such as a new category or a new
+    skip_sections entry, and a change to the chunker are both picked up
+    even though the document is byte for byte the same.
+    """
+    if stored is None:
         return "add"
-    if stored_sha256 != new_sha256 or force:
-        return "update"
-    return "skip"
+    same = (
+        stored.sha256 == sha256
+        and stored.title == source.title
+        and stored.version == source.version
+        and stored.chunks == chunk_rows(chunks)
+    )
+    return "skip" if same and not force else "update"
+
+
+def check_unpinned_change(source: Source, stored: Stored | None, sha256: str, accept_changed: bool = False) -> None:
+    """Refuse to quietly replace a document whose hash nobody reviewed.
+
+    A pinned source is already checked against the manifest. An unpinned
+    one has only the hash from the last ingest to go by. If the page now
+    hashes differently, a person has to look at it first.
+    """
+    if source.sha256 is not None or stored is None or stored.sha256 == sha256 or accept_changed:
+        return
+    raise SourceError(
+        f"the document changed since the last ingest and is not pinned. Stored sha256 {stored.sha256}, "
+        f"now {sha256}. Old chunks were kept. Review the page, then either set this sha256 in "
+        "kb/sources.json or run ingest again with --accept-changed."
+    )
 
 
 def to_pgvector(vector: list[float]) -> str:
@@ -279,26 +432,23 @@ def to_pgvector(vector: list[float]) -> str:
     return "[" + ",".join(repr(float(x)) for x in vector) + "]"
 
 
-def stored_sha256(conn, url: str) -> str | None:
-    with conn.cursor() as cur:
-        cur.execute("SELECT sha256 FROM sources WHERE url = %s", (url,))
-        row = cur.fetchone()
-    return row[0] if row else None
-
-
-def ingest_source(conn, source: Source, text: str, sha256: str, embedder: Embedder, force: bool = False) -> tuple[str, int]:
-    """Write one source and its chunks. Returns (action, number of chunks).
-
-    Chunking and embedding happen before anything is written, so a
-    failure there leaves the old chunks in place.
-    """
-    action = decide_action(stored_sha256(conn, source.url), sha256, force)
-    if action == "skip":
-        return action, 0
-
+def plan_source(conn, source: Source, text: str, sha256: str, force: bool = False,
+                accept_changed: bool = False) -> tuple[str, list[Chunk]]:
+    """Decide what to do with one source. Reads the database, writes nothing."""
+    stored = load_stored(conn, source.url)
+    check_unpinned_change(source, stored, sha256, accept_changed)
     chunks = build_chunks(source, text)
     if not chunks:
         raise SourceError("document produced no chunks, keeping what is in the database")
+    return decide_action(stored, source, sha256, chunks, force), chunks
+
+
+def write_source(conn, source: Source, sha256: str, chunks: list[Chunk], embedder: Embedder) -> None:
+    """Replace one source and its chunks in a single transaction.
+
+    Embedding happens before the transaction starts, so a failure there
+    leaves the old chunks in place.
+    """
     vectors = embedder.embed([embedding_text(c) for c in chunks])
     check_vectors(vectors, len(chunks))
 
@@ -321,6 +471,15 @@ def ingest_source(conn, source: Source, text: str, sha256: str, embedder: Embedd
                     for c, v in zip(chunks, vectors)
                 ],
             )
+
+
+def ingest_source(conn, source: Source, text: str, sha256: str, embedder: Embedder, force: bool = False,
+                  accept_changed: bool = False) -> tuple[str, int]:
+    """Plan and write one source. Returns (action, number of chunks written)."""
+    action, chunks = plan_source(conn, source, text, sha256, force, accept_changed)
+    if action == "skip":
+        return action, 0
+    write_source(conn, source, sha256, chunks, embedder)
     return action, len(chunks)
 
 
@@ -341,7 +500,8 @@ def prune_orphans(conn, urls: list[str]) -> None:
 
 
 def run(conn, sources: list[Source], embedder: Embedder | None = None, kb_dir: Path = KB_DIR,
-        fetch=fetch_url, force: bool = False, prune: bool = False, out=print) -> int:
+        fetch=fetch_url, force: bool = False, prune: bool = False, accept_changed: bool = False,
+        out=print) -> int:
     """Ingest every source. Returns the number of sources that failed.
 
     If no embedder is given, the real model is loaded, but only once a
@@ -351,22 +511,24 @@ def run(conn, sources: list[Source], embedder: Embedder | None = None, kb_dir: P
     for source in sources:
         try:
             text, digest = read_source(source, kb_dir, fetch)
-            if decide_action(stored_sha256(conn, source.url), digest, force) == "skip":
+            action, chunks = plan_source(conn, source, text, digest, force, accept_changed)
+            if action == "skip":
                 out(f"  unchanged  {source.title}")
                 continue
             if embedder is None:
                 out("  loading embedding model (first run downloads it)...")
                 embedder = get_embedder()
-            action, count = ingest_source(conn, source, text, digest, embedder, force)
-            out(f"  {'added' if action == 'add' else 'updated':<9}  {source.title} ({count} chunks)")
+            write_source(conn, source, digest, chunks, embedder)
+            out(f"  {'added' if action == 'add' else 'updated':<9}  {source.title} ({len(chunks)} chunks)")
             if source.sha256 is None:
                 out(f"             not pinned in the manifest. sha256 seen today: {digest}")
+                out("             Review the stored text, then set that sha256 in kb/sources.json.")
         except SourceError as e:
             failed += 1
             out(f"  FAILED     {source.title}: {e}")
             if source.fetch_at_ingest:
                 out("             This source is downloaded at ingest and is not stored in the repo.")
-                out("             Check your network and run ingest again. Other sources are not affected.")
+                out("             Other sources are not affected.")
 
     orphans = find_orphans(conn, sources)
     if orphans and prune:
@@ -383,6 +545,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Load the knowledge base into PostgreSQL.")
     parser.add_argument("--force", action="store_true", help="rebuild every source, even if unchanged")
     parser.add_argument("--prune", action="store_true", help="delete sources that are no longer in the manifest")
+    parser.add_argument("--accept-changed", action="store_true",
+                        help="accept a changed document for sources with no sha256 pin (review the page first)")
     args = parser.parse_args(argv)
 
     try:
@@ -408,7 +572,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"Ingesting {len(sources)} sources from {KB_DIR / MANIFEST_NAME}")
     try:
-        failed = run(conn, sources, force=args.force, prune=args.prune)
+        failed = run(conn, sources, force=args.force, prune=args.prune, accept_changed=args.accept_changed)
     finally:
         conn.close()
 
