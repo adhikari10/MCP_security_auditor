@@ -5,7 +5,7 @@
     "How matching works: an expected answer matches a chunk when every field given is satisfied. `source` is a case-insensitive substring of the source title or URL. `contains` is a phrase in the chunk text (case and line breaks ignored). `section` is a substring of the chunk section. `owasp_id` must equal the chunk's owasp_id. A question is a hit when any one of its expected answers matches.",
     "The phrases for the OWASP and MCP documents were checked against the committed files in kb/. The phrases for the Invariant Labs post (q07, q08 second answer, q11, q12) were written from memory because that post is downloaded at ingest and could not be fetched where this was written. They are marked with `needs_source`. If the post is not ingested, or a phrase is wrong, the script lists them as unresolved.",
     "The script warns about expected answers that match nothing, and about questions that accept more than 3 chunks. Fix both before trusting the numbers.",
-    "`off_topic` questions have no answer in the knowledge base and only help to choose the relevance gate. `known_gaps` are real questions the knowledge base cannot answer yet. They are listed, not scored."
+    "`off_topic` questions have no answer in the knowledge base and only help to choose the relevance gate. `known_gaps` are real questions the knowledge base cannot answer yet. They are listed, not scored. The former R004 gap (plaintext keys in config) moved to q20 when the OWASP Secrets Management Cheat Sheet was added; q20 to q22 were added by the senior engineer."
   ],
   "queries": [
     {
@@ -245,15 +245,42 @@
           "contains": "an access token carrying broad scopes"
         }
       ]
-    }
-  ],
-  "known_gaps": [
+    },
     {
+      "id": "q20",
       "question": "Why is it a problem to keep an API key in plain text in a server config file?",
       "category": "secrets_exposure",
-      "why": "this is what rule MCP-R004 needs explained, and no document in the knowledge base covers hardcoded credentials yet"
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "hardcoded within the source code in plaintext, littered throughout configuration files"
+        }
+      ]
+    },
+    {
+      "id": "q21",
+      "question": "An API key was found in a config file. What should happen to that key now?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "Keys that were exposed should undergo immediate revocation"
+        }
+      ]
+    },
+    {
+      "id": "q22",
+      "question": "Who should be able to read a stored secret?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "engineers should not have access to all secrets in the secrets management system"
+        }
+      ]
     }
   ],
+  "known_gaps": [],
   "off_topic": [
     "How long should I boil an egg?",
     "What is the capital of Finland?",

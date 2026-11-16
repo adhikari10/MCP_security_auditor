@@ -57,6 +57,19 @@
       ]
     },
     {
+      "title": "OWASP Cheat Sheet Series: Secrets Management Cheat Sheet",
+      "url": "https://github.com/OWASP/CheatSheetSeries/blob/31f5b8f5ad2995371f3a645349dd3f9e5af3a558/cheatsheets/Secrets_Management_Cheat_Sheet.md",
+      "version": "repo commit 31f5b8f5ad29",
+      "license": "CC-BY-SA-4.0",
+      "attribution": "OWASP Cheat Sheet Series, Secrets Management Cheat Sheet, by the OWASP Cheat Sheet Series contributors. Unmodified copy.",
+      "retrieved_from": "https://raw.githubusercontent.com/OWASP/CheatSheetSeries/31f5b8f5ad2995371f3a645349dd3f9e5af3a558/cheatsheets/Secrets_Management_Cheat_Sheet.md",
+      "file": "owasp-cheat-sheets/Secrets_Management_Cheat_Sheet.md",
+      "sha256": "c7b67badc6e5990da90d1942f48b73e6e354f157de9b4eee56381cf4a906ae61",
+      "category": "secrets_exposure",
+      "owasp_id": null,
+      "skip_sections": ["2.4.1 Architectural Patterns for Automated Rotation", "2.5 Handling Secrets in Memory", "2.9 Downtime, Break-glass, Backup and Restore", "2.11 Metadata: prepare to move the secret", "3 Continuous Integration (CI) and Continuous Deployment (CD)", "4 Cloud Providers", "5 Containers & Orchestrators", "6 Implementation Guidance", "7 Encryption", "10 Related Cheat Sheets & further reading", "References"]
+    },
+    {
       "title": "Invariant Labs: MCP Security Notification: Tool Poisoning Attacks",
       "url": "https://invariantlabs.ai/blog/mcp-security-notification",
       "version": "2025-04-01",

@@ -113,7 +113,7 @@ def test_no_threshold_when_a_template_is_not_above_off_topic():
 
 def test_shipped_eval_set_is_well_formed():
     data = load_eval_set(DEFAULT_EVAL_SET)
-    assert 15 <= len(data["queries"]) <= 20
+    assert 15 <= len(data["queries"]) <= 25
     assert len({q["id"] for q in data["queries"]}) == len(data["queries"])
     for q in data["queries"]:
         assert q["category"] in ALLOWED_CATEGORIES
@@ -123,7 +123,10 @@ def test_shipped_eval_set_is_well_formed():
             assert expected.get("contains") or expected.get("section")
             assert "chunk_id" not in expected
     assert len(data["off_topic"]) >= 3
-    assert data["known_gaps"], "the R004 coverage gap should stay visible until the knowledge base covers it"
+    assert "known_gaps" in data
+    # Every rule the audit can raise needs at least one scored question in its category.
+    scored = {q["category"] for q in data["queries"]}
+    assert {"excessive_agency", "tool_poisoning", "secrets_exposure"} <= scored
     # The file must say it is a draft for the owner to review.
     assert "DRAFT" in " ".join(json.loads(DEFAULT_EVAL_SET.read_text(encoding="utf-8"))["note"])
 
