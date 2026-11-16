@@ -1,131 +1,257 @@
 {
   "note": [
-    "DRAFT evaluation set for retrieval. Written by junior engineer B before any retrieval results existed.",
-    "Bibek (the owner) should review and rewrite these questions before the numbers are used anywhere.",
-    "The expected answers were written without seeing the final kb/ folder, from the public structure of the source documents.",
-    "Run `python -m auditor.rag.evaluate` first: it lists every expected answer that matches no chunk in the database, so naming mismatches show up instead of silently counting as misses.",
-    "How matching works: an expected answer matches a chunk when every field given is satisfied. `source` is a case-insensitive substring of the source title or URL, `section` is a case-insensitive substring of the chunk section, `owasp_id` must equal the chunk's owasp_id. A query counts as a hit when any one of its expected answers matches.",
-    "`off_topic` questions have no answer in the knowledge base. They are only used to help choose the relevance gate threshold."
+    "DRAFT evaluation set for retrieval, written by junior engineer B. Bibek (the owner) should review and rewrite these questions before the numbers are used anywhere.",
+    "Each expected answer points at one specific passage with `contains`: an exact phrase from the document. A phrase survives re-chunking, which a section name of a merged chunk may not.",
+    "How matching works: an expected answer matches a chunk when every field given is satisfied. `source` is a case-insensitive substring of the source title or URL. `contains` is a phrase in the chunk text (case and line breaks ignored). `section` is a substring of the chunk section. `owasp_id` must equal the chunk's owasp_id. A question is a hit when any one of its expected answers matches.",
+    "The phrases for the OWASP and MCP documents were checked against the committed files in kb/. The phrases for the Invariant Labs post (q07, q08 second answer, q11, q12) were written from memory because that post is downloaded at ingest and could not be fetched where this was written. They are marked with `needs_source`. If the post is not ingested, or a phrase is wrong, the script lists them as unresolved.",
+    "The script warns about expected answers that match nothing, and about questions that accept more than 3 chunks. Fix both before trusting the numbers.",
+    "`off_topic` questions have no answer in the knowledge base and only help to choose the relevance gate. `known_gaps` are real questions the knowledge base cannot answer yet. They are listed, not scored."
   ],
   "queries": [
     {
       "id": "q01",
       "question": "What is the risk when an AI tool can delete data without asking the user first?",
       "category": "excessive_agency",
-      "expected": [{"source": "OWASP", "owasp_id": "LLM06", "section": "Common Examples"},
-                   {"source": "OWASP", "owasp_id": "LLM06", "section": "Description"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM06",
+          "contains": "performs deletions without any confirmation from the user"
+        }
+      ]
     },
     {
       "id": "q02",
       "question": "How do I require human approval before an agent takes a high impact action?",
       "category": "excessive_agency",
-      "expected": [{"source": "OWASP", "owasp_id": "LLM06", "section": "Prevention"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM06",
+          "contains": "require a human to approve high-impact actions"
+        }
+      ]
     },
     {
       "id": "q03",
-      "question": "Why should a tool only have the minimum permissions it needs?",
+      "question": "Why should a tool only have the minimum permissions it needs on other systems?",
       "category": "excessive_agency",
-      "expected": [{"source": "OWASP", "owasp_id": "LLM06", "section": "Prevention"},
-                   {"source": "OWASP", "owasp_id": "LLM06", "section": "Common Examples"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM06",
+          "contains": "Limit the permissions that LLM extensions are granted to other systems"
+        }
+      ]
     },
     {
       "id": "q04",
-      "question": "A file tool can read any path on the disk. What is wrong with open ended tools like that?",
+      "question": "A tool can run any shell command or fetch any URL. What is wrong with open ended tools like that?",
       "category": "excessive_agency",
-      "expected": [{"source": "OWASP", "owasp_id": "LLM06", "section": "Prevention"},
-                   {"source": "OWASP", "owasp_id": "LLM06", "section": "Common Examples"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM06",
+          "contains": "Avoid the use of open-ended extensions where possible"
+        }
+      ]
     },
     {
       "id": "q05",
-      "question": "What is the difference between excessive functionality, excessive permissions and excessive autonomy?",
+      "question": "What are the root causes of excessive agency?",
       "category": "excessive_agency",
-      "expected": [{"source": "OWASP", "owasp_id": "LLM06", "section": "Common Examples"},
-                   {"source": "OWASP", "owasp_id": "LLM06", "section": "Description"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM06",
+          "contains": "The root cause of Excessive Agency is typically one or more of"
+        }
+      ]
     },
     {
       "id": "q06",
-      "question": "Should an MCP client show the user a confirmation prompt before a tool is run?",
+      "question": "Should an MCP client ask for consent before it runs the command of a new local server?",
       "category": "excessive_agency",
-      "expected": [{"source": "Model Context Protocol", "section": "Security"},
-                   {"source": "modelcontextprotocol", "section": "Security"}]
+      "expected": [
+        {
+          "source": "Model Context Protocol",
+          "contains": "implement proper consent mechanisms prior to executing commands"
+        },
+        {
+          "source": "Model Context Protocol",
+          "contains": "Require explicit user approval before proceeding"
+        }
+      ]
     },
     {
       "id": "q07",
       "question": "What is a tool poisoning attack?",
       "category": "tool_poisoning",
-      "expected": [{"source": "Invariant", "section": "Tool Poisoning"}]
+      "expected": [
+        {
+          "source": "Invariant",
+          "contains": "Tool Poisoning Attack occurs when"
+        }
+      ],
+      "needs_source": "Invariant Labs post (fetched at ingest, phrases written from memory and not checked)"
     },
     {
       "id": "q08",
-      "question": "How can a tool description contain instructions that the user never sees but the model follows?",
+      "question": "Can an injected instruction work even if a human cannot see or read it?",
       "category": "tool_poisoning",
-      "expected": [{"source": "Invariant", "section": "Tool Poisoning"},
-                   {"source": "OWASP", "owasp_id": "LLM01", "section": "Types"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "do not need to be human-visible/readable"
+        },
+        {
+          "source": "Invariant",
+          "contains": "invisible to users"
+        }
+      ],
+      "needs_source": "Invariant Labs post (fetched at ingest, phrases written from memory and not checked)"
     },
     {
       "id": "q09",
-      "question": "What is the difference between direct and indirect prompt injection?",
+      "question": "What is an indirect prompt injection?",
       "category": "tool_poisoning",
-      "expected": [{"source": "OWASP", "owasp_id": "LLM01", "section": "Types"},
-                   {"source": "OWASP", "owasp_id": "LLM01", "section": "Description"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "Indirect prompt injections occur when an LLM accepts input from external sources"
+        }
+      ]
     },
     {
       "id": "q10",
-      "question": "How do I defend an LLM application against prompt injection?",
+      "question": "How do I limit what the model can reach if a prompt injection succeeds?",
       "category": "tool_poisoning",
-      "expected": [{"source": "OWASP", "owasp_id": "LLM01", "section": "Prevention"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "Restrict the model's access privileges to the minimum necessary"
+        }
+      ]
     },
     {
       "id": "q11",
       "question": "Can a tool change its description after the user has already approved it?",
       "category": "tool_poisoning",
-      "expected": [{"source": "Invariant", "section": "Rug Pull"}]
+      "expected": [
+        {
+          "source": "Invariant",
+          "contains": "rug pull"
+        }
+      ],
+      "needs_source": "Invariant Labs post (fetched at ingest, phrases written from memory and not checked)"
     },
     {
       "id": "q12",
       "question": "Can one malicious MCP server change how the model uses tools from another trusted server?",
       "category": "tool_poisoning",
-      "expected": [{"source": "Invariant", "section": "Shadowing"}]
+      "expected": [
+        {
+          "source": "Invariant",
+          "contains": "shadowing"
+        }
+      ],
+      "needs_source": "Invariant Labs post (fetched at ingest, phrases written from memory and not checked)"
     },
     {
       "id": "q13",
-      "question": "How can users be protected from poisoned tool descriptions?",
+      "question": "How can model responses be checked for signs of a prompt injection?",
       "category": "tool_poisoning",
-      "expected": [{"source": "Invariant", "section": "Mitigation"},
-                   {"source": "OWASP", "owasp_id": "LLM01", "section": "Prevention"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "Evaluate responses using the RAG Triad"
+        }
+      ]
     },
     {
       "id": "q14",
       "question": "Why should external content be separated and marked as untrusted before it reaches the model?",
       "category": "tool_poisoning",
-      "expected": [{"source": "OWASP", "owasp_id": "LLM01", "section": "Prevention"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "Separate and clearly denote untrusted content"
+        }
+      ]
     },
     {
       "id": "q15",
-      "question": "What kinds of sensitive information can an LLM application leak?",
+      "question": "What kinds of sensitive information can an LLM application expose?",
       "category": "secrets_exposure",
-      "expected": [{"source": "OWASP", "owasp_id": "LLM02", "section": "Common Examples"},
-                   {"source": "OWASP", "owasp_id": "LLM02", "section": "Description"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM02",
+          "contains": "financial details, health records, confidential business data, security credentials"
+        }
+      ]
     },
     {
       "id": "q16",
-      "question": "How do I stop credentials and API keys from being exposed through an LLM system?",
+      "question": "How can confidential content be found and removed before the model processes it?",
       "category": "secrets_exposure",
-      "expected": [{"source": "OWASP", "owasp_id": "LLM02", "section": "Prevention"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM02",
+          "contains": "Techniques like pattern matching can detect and redact confidential content"
+        }
+      ]
     },
     {
       "id": "q17",
-      "question": "Why is it a problem to keep an access token in plain text in a config file?",
+      "question": "How can sensitive information leak through error messages or configuration details?",
       "category": "secrets_exposure",
-      "expected": [{"source": "OWASP", "owasp_id": "LLM02", "section": "Prevention"},
-                   {"source": "OWASP", "owasp_id": "LLM02", "section": "Common Examples"}]
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM02",
+          "contains": "prevent leaking sensitive information through error messages or configuration details"
+        }
+      ]
     },
     {
       "id": "q18",
       "question": "Why should an MCP server not pass a client's token through to another service?",
       "category": "general",
-      "expected": [{"source": "Model Context Protocol", "section": "Token Passthrough"},
-                   {"source": "modelcontextprotocol", "section": "Token Passthrough"}]
+      "expected": [
+        {
+          "source": "Model Context Protocol",
+          "contains": "is an anti-pattern where an MCP server accepts"
+        }
+      ]
+    },
+    {
+      "id": "q19",
+      "question": "What can an attacker do with a stolen access token that carries very broad scopes?",
+      "category": "excessive_agency",
+      "expected": [
+        {
+          "source": "Model Context Protocol",
+          "contains": "Poor scope design increases token compromise impact"
+        },
+        {
+          "source": "Model Context Protocol",
+          "contains": "an access token carrying broad scopes"
+        }
+      ]
+    }
+  ],
+  "known_gaps": [
+    {
+      "question": "Why is it a problem to keep an API key in plain text in a server config file?",
+      "category": "secrets_exposure",
+      "why": "this is what rule MCP-R004 needs explained, and no document in the knowledge base covers hardcoded credentials yet"
     }
   ],
   "off_topic": [

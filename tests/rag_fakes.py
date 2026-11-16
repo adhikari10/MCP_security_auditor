@@ -57,6 +57,9 @@ class FakeCursor:
             self.rows = [(len(self.conn.chunks),)]
         elif "to_tsquery" in sql:
             self.rows = [(i,) for i in self.conn.keyword_ids]
+        elif "JOIN sources" in sql and params is None:
+            # evaluate.load_chunk_rows: title, url, section, owasp_id, content, category
+            self.rows = [(c[1], c[2], c[3], c[5], c[4], "general") for c in self.conn.chunks.values()]
         elif "JOIN sources" in sql:
             self.rows = [self.conn.chunks[i] for i in params["ids"] if i in self.conn.chunks]
         elif "ORDER BY c.embedding" in sql:
@@ -89,6 +92,13 @@ class FakeConn:
 
     def cursor(self):
         return FakeCursor(self)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
 
     def rollback(self):
         self.rolled_back += 1

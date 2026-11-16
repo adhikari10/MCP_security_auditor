@@ -83,6 +83,14 @@ This needs the database running and the knowledge base ingested. It prints hit r
 
 The table is empty on purpose. Paste in the output of the script once it has run against the real knowledge base. The eval set (`auditor/rag/eval_set.json`) is a draft that still needs a review.
 
+How to read the numbers once they exist:
+
+- **Routing has a head start.** Routing removes every chunk of the other categories before searching. A large part of the knowledge base (most of the MCP security best practices page) is tagged `general` and no rule routes there, so those chunks only compete in the three unrouted variants. Part of any gain from "hybrid + routing" comes from how the knowledge base is tagged, not from better search.
+- **Some questions need the Invariant Labs post.** q07, q11 and q12 (and one of the two answers of q08) can only be answered from that post, which is downloaded when you run `python -m auditor.rag.ingest` and is not in this repo. If it was not ingested, the script lists them as unresolved and they count as misses.
+- **The script checks the eval set too.** It warns about expected answers that match nothing and about questions that accept more than 3 chunks, because both make the numbers meaningless.
+- **Known gap.** Nothing in the knowledge base explains plaintext keys in a config file yet, which is what MCP-R004 needs. That question is listed under `known_gaps` and is not scored.
+- **The suggested gate value is capped by the rule templates.** The audit searches with the templates, not with the eval questions, so the script never suggests a threshold that would drop the best chunk of any template.
+
 ## Example output
 
 ```
