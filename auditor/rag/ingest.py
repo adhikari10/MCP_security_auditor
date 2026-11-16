@@ -40,7 +40,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 from auditor.rag.chunker import Chunk, SectionRule, chunk_markdown, embedding_text, validate_category
-from auditor.rag.embedder import Embedder, check_vectors, get_embedder
+from auditor.rag.embedder import Embedder, check_vectors, get_embedder, to_pgvector
 
 KB_DIR = Path(__file__).resolve().parent.parent.parent / "kb"
 MANIFEST_NAME = "sources.json"
@@ -425,11 +425,6 @@ def check_unpinned_change(source: Source, stored: Stored | None, sha256: str, ac
         f"now {sha256}. Old chunks were kept. Review the page, then either set this sha256 in "
         "kb/sources.json or run ingest again with --accept-changed."
     )
-
-
-def to_pgvector(vector: list[float]) -> str:
-    """pgvector's text format, for example '[0.1,0.2]'. Passed as a parameter."""
-    return "[" + ",".join(repr(float(x)) for x in vector) + "]"
 
 
 def plan_source(conn, source: Source, text: str, sha256: str, force: bool = False,

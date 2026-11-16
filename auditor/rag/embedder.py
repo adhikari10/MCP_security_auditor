@@ -58,6 +58,16 @@ def check_vectors(vectors: list[list[float]], expected_count: int) -> None:
             raise ValueError(f"Vector {i} has {len(vector)} numbers, expected {EMBEDDING_DIM}")
 
 
+def to_pgvector(vector: list[float]) -> str:
+    """pgvector's text format, for example '[0.1,0.2]'.
+
+    Ingest and search both use this one function, so the stored vectors
+    and the query vector are always written the same way. Always passed
+    as a query parameter and cast with ::vector, never pasted into SQL.
+    """
+    return "[" + ",".join(repr(float(x)) for x in vector) + "]"
+
+
 _default: Embedder | None = None
 
 

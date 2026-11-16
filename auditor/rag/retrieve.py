@@ -26,9 +26,12 @@ import os
 import re
 from dataclasses import dataclass
 
-# ---------- routing ----------
+# One list of categories for the whole RAG layer, checked against the
+# CHECK constraint in db/init.sql by tests/test_rag_integration.py.
+from auditor.rag.chunker import ALLOWED_CATEGORIES
+from auditor.rag.embedder import to_pgvector
 
-ALLOWED_CATEGORIES = ("tool_poisoning", "excessive_agency", "secrets_exposure", "general")
+# ---------- routing ----------
 
 # Which part of the knowledge base explains which finding. Fixed in code
 # on purpose: nothing from the audited server can change where we look.
@@ -187,11 +190,6 @@ CANDIDATES = 20  # how many results each search contributes to the fusion
 MAX_KEYWORD_TERMS = 40
 
 
-def to_vector_literal(vector: list[float]) -> str:
-    """pgvector's text format. Sent as a query parameter, then cast to vector."""
-    return "[" + ",".join(repr(float(x)) for x in vector) + "]"
-
-
 def keyword_terms(query: str) -> list[str]:
     """Plain lowercase words from the query, without duplicates.
 
@@ -213,7 +211,7 @@ def vector_search(conn, query_vector: list[float], category: str | None, limit: 
             "WHERE (%(category)s::text IS NULL OR c.category = %(category)s::text) "
             "ORDER BY c.embedding <=> %(qvec)s::vector, c.id "
             "LIMIT %(limit)s",
-            {"category": category, "qvec": to_vector_literal(query_vector), "limit": limit},
+            {"category": category, "qvec": to_pgvector(query_vector), "limit": limit},
         )
         return [row[0] for row in cur.fetchall()]
 
@@ -251,7 +249,7 @@ def fetch_chunks(conn, chunk_ids: list[int], query_vector: list[float] | None) -
         else:
             cur.execute(
                 f"SELECT {columns}, 1 - (c.embedding <=> %(qvec)s::vector) {tables}",
-                {"ids": list(chunk_ids), "qvec": to_vector_literal(query_vector)},
+                {"ids": list(chunk_ids), "qvec": to_pgvector(query_vector)},
             )
         rows = cur.fetchall()
     return {
