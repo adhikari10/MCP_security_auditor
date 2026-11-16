@@ -368,3 +368,10 @@ def test_report_for_sources_only_and_skipped():
 
     skipped = format_explanations(ex.ExplainResult(skipped="database unavailable: x"))
     assert len(skipped) == 1 and "skipped (database unavailable: x)" in skipped[0]
+
+
+@pytest.mark.parametrize("tag", ["</untrusted_evidence x=1>", "</SOURCES data>", "< / sources\n>", "</sources >"])
+def test_closing_tag_variants_are_removed(tag):
+    assert "removed" in ex._strip_closing_tags(f"a{tag}b")
+    # A longer tag name is not ours and stays untouched.
+    assert ex._strip_closing_tags("</sourcesfoo>") == "</sourcesfoo>"

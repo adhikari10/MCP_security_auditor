@@ -122,3 +122,18 @@ async def test_findings_are_identical_with_and_without_explanations(config, monk
     assert len(llm.calls) == 2
     assert SECRET not in with_rag
     assert "sk-t" not in llm.sent_text() and "API_KEY" not in llm.sent_text()
+
+
+@pytest.mark.anyio
+async def test_no_explain_never_touches_the_rag_layer(config, monkeypatch, capsys):
+    def must_not_run(*args, **kwargs):
+        raise AssertionError("the RAG layer was used with explain=False")
+
+    monkeypatch.setattr(audit_module, "Explainer", must_not_run)
+    monkeypatch.setattr(ex, "_connect", must_not_run)
+    monkeypatch.setattr(ex, "_load_embedder", must_not_run)
+    await audit_module.audit(config, explain=False)
+    out = capsys.readouterr().out
+    assert "Total findings: 3" in out
+    assert "Explanations: off (--no-explain)." in out
+    assert SECRET not in out

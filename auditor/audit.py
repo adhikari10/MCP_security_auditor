@@ -6,6 +6,11 @@ with a fix and a cited source.
 
 Usage (from the project root):
     python -m auditor.audit test_servers/test_config.json
+    python -m auditor.audit test_servers/test_config.json --no-explain
+
+--no-explain skips the explanation layer completely: no database
+connection, no embedding model, no extra LLM calls. Useful for a quick
+rule-only run or when the RAG stack is not set up.
 """
 
 import asyncio
@@ -72,10 +77,13 @@ async def explain_safely(explainer, findings) -> list[str]:
                 "The findings above are complete without them."]
 
 
-async def audit(config_path: str) -> None:
+EXPLAIN_OFF = ["Explanations: off (--no-explain)."]
+
+
+async def audit(config_path: str, explain: bool = True) -> None:
     # One explainer for the whole run, so the database connection and the
     # embedding model are opened once (and only if there is a finding).
-    explainer = Explainer() if Explainer is not None else None
+    explainer = Explainer() if explain and Explainer is not None else None
     try:
         for name, entry in load_server_config(config_path).items():
             tools, error = [], None
@@ -97,7 +105,7 @@ async def audit(config_path: str) -> None:
             # Explanations come last and are optional. Database down, empty
             # knowledge base, no embedding model: the report says so and the
             # findings are untouched.
-            explanation_lines = await explain_safely(explainer, findings)
+            explanation_lines = await explain_safely(explainer, findings) if explain else EXPLAIN_OFF
 
             print_report(name, tools, findings, error, llm, explanation_lines)
     finally:
@@ -106,7 +114,10 @@ async def audit(config_path: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print("Usage: python -m auditor.audit <config.json>")
+    args = sys.argv[1:]
+    no_explain = "--no-explain" in args
+    args = [a for a in args if a != "--no-explain"]
+    if len(args) != 1:
+        print("Usage: python -m auditor.audit <config.json> [--no-explain]")
         sys.exit(1)
-    asyncio.run(audit(sys.argv[1]))
+    asyncio.run(audit(args[0], explain=not no_explain))

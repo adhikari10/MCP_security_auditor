@@ -15,7 +15,7 @@ config.json ──> client ──> list tools (never calls them)
                  └─────────────┬─────────────┘
                         combined findings
                                │
-                   RAG explanations (in progress)
+              RAG explanations (optional extra layer)
 ```
 
 **Rule checks** (`auditor/rules.py`)
@@ -65,6 +65,10 @@ findings ──> merge per tool + category ──> category routing (fixed table
 - **The search query never contains text from the audited server.** It is built from rule ids and a fixed template (`auditor/rag/retrieve.py`).
 - **Evidence from the audited server is wrapped as untrusted data** in the prompt, and config evidence (secrets) is not sent at all.
 - **A generated explanation is only shown with a valid citation.** Made-up citations are removed. If none is left, or the reply is broken, or the API fails, the report lists the retrieved sources with no generated text.
+- **Knowledge base text is reference material, not instructions.** Security documents quote real attacks, so sources are wrapped and labelled the same way as evidence. Committed documents are pinned by SHA-256 (see `kb/README.md`).
+- **Off switch.** `python -m auditor.audit <config.json> --no-explain` skips the whole layer: no database, no embedding model, no extra LLM calls.
+
+The knowledge base (`kb/`) holds OWASP Top 10 for LLM Applications 2025 (LLM01, LLM02, LLM06), the OWASP Secrets Management Cheat Sheet and the MCP Security Best Practices page, all committed under open licenses. The Invariant Labs tool poisoning post is downloaded at ingest and never committed. Details and attribution are in `kb/README.md`.
 
 ### Retrieval evaluation
 
@@ -88,7 +92,7 @@ How to read the numbers once they exist:
 - **Routing has a head start.** Routing removes every chunk of the other categories before searching. A large part of the knowledge base (most of the MCP security best practices page) is tagged `general` and no rule routes there, so those chunks only compete in the three unrouted variants. Part of any gain from "hybrid + routing" comes from how the knowledge base is tagged, not from better search.
 - **Some questions need the Invariant Labs post.** q07, q11 and q12 (and one of the two answers of q08) can only be answered from that post, which is downloaded when you run `python -m auditor.rag.ingest` and is not in this repo. If it was not ingested, the script lists them as unresolved and they count as misses.
 - **The script checks the eval set too.** It warns about expected answers that match nothing and about questions that accept more than 3 chunks, because both make the numbers meaningless.
-- **Known gap.** Nothing in the knowledge base explains plaintext keys in a config file yet, which is what MCP-R004 needs. That question is listed under `known_gaps` and is not scored.
+- **MCP-R004 coverage.** The OWASP Secrets Management Cheat Sheet was added so plaintext keys in a config file have real guidance behind them. q20 to q22 test it. Whether retrieval actually prefers it over LLM02 for the R004 template is not measured yet.
 - **The suggested gate value is capped by the rule templates.** The audit searches with the templates, not with the eval questions, so the script never suggests a threshold that would drop the best chunk of any template.
 
 ## Example output
@@ -126,6 +130,21 @@ python -m auditor.audit test_servers/test_config.json
 python -m pytest -v
 ```
 
+### Optional: RAG explanations
+
+Needs Docker. The first ingest downloads the embedding model (about 90 MB, plus PyTorch through `pip`).
+
+```bash
+# set POSTGRES_PASSWORD in .env first
+docker compose up -d                 # PostgreSQL with pgvector, localhost only
+python -m auditor.rag.db             # checks the extension and the tables
+python -m auditor.rag.ingest         # loads kb/ into the database, safe to run again
+python -m auditor.rag.evaluate       # hit rate, MRR and a suggested relevance gate
+python -m auditor.audit test_servers/test_config.json
+```
+
+Without the database the audit still runs and says explanations were skipped.
+
 The LLM check works with any OpenAI-compatible API (DeepSeek, OpenAI, a local Ollama server) by changing three values in `.env`. Without a key, the audit runs rule checks only and says so.
 
 ## Testing
@@ -140,9 +159,11 @@ The LLM check works with any OpenAI-compatible API (DeepSeek, OpenAI, a local Ol
 - [x] MCP client and vulnerable test server
 - [x] Rule checks with evidence
 - [x] LLM check with verified quotes
-- [ ] RAG explanations: each finding explained with a fix and a cited source (OWASP Top 10 for LLM Applications, MCP security guidance, published tool poisoning research), using sentence-transformers and PostgreSQL with pgvector
-- [ ] Merge findings where rules and LLM agree
-- [ ] Retrieval evaluation (hit rate in top 3)
+- [x] RAG code: knowledge base with pinned sources, chunking, idempotent ingest, hybrid retrieval with routing, guarded explanations with checked citations (unit tested without a database or model)
+- [ ] RAG verified end to end on the real stack: ingest with the real model into pgvector, look at real explanations
+- [x] Retrieval evaluation script and draft eval set (hit rate in top 3, MRR, ablation)
+- [ ] Retrieval numbers measured, eval set reviewed, relevance gate set from them
+- [ ] Merge findings where rules and LLM agree (explanations already merge them, the findings list does not)
 - [ ] Expose the auditor itself as an MCP server (`audit_server`, `explain_finding`, `search_security_guidance`)
 - [ ] Docker setup
 

@@ -139,7 +139,9 @@ def merge_findings(findings: list[Finding]) -> list[FindingGroup]:
 
 # ---------- prompt ----------
 
-_CLOSING_TAG = re.compile(r"<\s*/\s*(untrusted_evidence|sources)\s*>", re.IGNORECASE)
+# Also matches a closing tag with junk before the ">", like </sources x=1>,
+# which a model may still read as the end of the section.
+_CLOSING_TAG = re.compile(r"<\s*/\s*(untrusted_evidence|sources)\b[^>]*>", re.IGNORECASE)
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
