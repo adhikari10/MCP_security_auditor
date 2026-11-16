@@ -42,6 +42,47 @@ Catches poisoning written to avoid any known keyword. The test server includes o
 
 **Known limitation:** with stdio transport, launching a server runs its code on your machine. Audit unknown servers inside a container or VM.
 
+## RAG explanations
+
+Each finding can get a short explanation with a fix and a cited source. This is an extra layer: it never adds, removes or changes a finding. If the database is down, the knowledge base is empty or the embedding model is missing, the audit runs as before and the report says explanations were skipped and why.
+
+```
+findings ──> merge per tool + category ──> category routing (fixed table)
+                                                │
+                              search query from our own template
+                                                │
+                        vector search + keyword search (same category)
+                                                │
+                           reciprocal rank fusion, 1/(60+rank)
+                                                │
+                              relevance gate (cosine similarity)
+                                                │
+              LLM writes {explanation, fix, citations} from those chunks
+                                                │
+        code checks every citation was really retrieved, else sources only
+```
+
+- **The search query never contains text from the audited server.** It is built from rule ids and a fixed template (`auditor/rag/retrieve.py`).
+- **Evidence from the audited server is wrapped as untrusted data** in the prompt, and config evidence (secrets) is not sent at all.
+- **A generated explanation is only shown with a valid citation.** Made-up citations are removed. If none is left, or the reply is broken, or the API fails, the report lists the retrieved sources with no generated text.
+
+### Retrieval evaluation
+
+```bash
+python -m auditor.rag.evaluate
+```
+
+This needs the database running and the knowledge base ingested. It prints hit rate in the top 3 and MRR for four variants, plus the similarity numbers used to choose the relevance gate (`RAG_MIN_SIMILARITY`, default 0.30, which is a placeholder until measured).
+
+| Variant | Hit rate @3 | MRR |
+|---|---|---|
+| vector only | not measured yet | not measured yet |
+| keyword only | not measured yet | not measured yet |
+| hybrid | not measured yet | not measured yet |
+| hybrid + routing | not measured yet | not measured yet |
+
+The table is empty on purpose. Paste in the output of the script once it has run against the real knowledge base. The eval set (`auditor/rag/eval_set.json`) is a draft that still needs a review.
+
 ## Example output
 
 ```
