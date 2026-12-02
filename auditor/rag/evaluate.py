@@ -13,8 +13,8 @@ What it reports:
   first three results.
 - MRR (mean reciprocal rank): 1/rank of the first correct chunk, averaged.
   It rewards putting the right chunk first, not just somewhere in the top 3.
-- An ablation over four variants, so we can see what each part adds:
-  vector only, keyword only, hybrid, hybrid + routing.
+- An ablation over five variants, so we can separate search mode from routing:
+  vector only, keyword only, hybrid, vector + routing, hybrid + routing.
 - Similarity numbers to choose the relevance gate threshold from.
 
 Read the result honestly. If "vector only" matches or beats "hybrid" on
@@ -44,6 +44,7 @@ VARIANTS = [
     ("vector only", "vector", False),
     ("keyword only", "keyword", False),
     ("hybrid", "hybrid", False),
+    ("vector + routing", "vector", True),
     ("hybrid + routing", "hybrid", True),
 ]
 

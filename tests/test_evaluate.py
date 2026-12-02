@@ -20,6 +20,7 @@ from auditor.rag.evaluate import (
     load_eval_set,
     matches,
     mean_reciprocal_rank,
+    run_variant,
     suggest_threshold,
 )
 from auditor.rag.retrieve import ALLOWED_CATEGORIES
@@ -81,9 +82,35 @@ def test_mrr():
 def test_table_has_one_row_per_variant():
     rows = [(label, 0.5, 0.4) for label, _, _ in VARIANTS]
     table = format_table(rows, 18).splitlines()
-    assert len(table) == 2 + 4
-    assert [label for label, _, _ in VARIANTS] == ["vector only", "keyword only", "hybrid", "hybrid + routing"]
+    assert len(table) == 2 + len(VARIANTS)
+    assert [label for label, _, _ in VARIANTS] == [
+        "vector only", "keyword only", "hybrid", "vector + routing", "hybrid + routing"
+    ]
     assert "| hybrid + routing | 0.50 (9/18) | 0.400 |" in table
+
+
+def test_vector_plus_routing_uses_vector_search_with_category_filter(monkeypatch):
+    import auditor.rag.evaluate as evaluate
+
+    variant = next(v for v in VARIANTS if v[0] == "vector + routing")
+    calls = []
+
+    def fake_retrieve(*args, **kwargs):
+        calls.append(kwargs)
+        return []
+
+    monkeypatch.setattr(evaluate, "retrieve", fake_retrieve)
+    ranks = run_variant(
+        conn=object(),
+        embedder=object(),
+        queries=[{"question": "q", "category": "tool_poisoning", "expected": []}],
+        mode=variant[1],
+        routed=variant[2],
+    )
+
+    assert ranks == [None]
+    assert calls[0]["mode"] == "vector"
+    assert calls[0]["category"] == "tool_poisoning"
 
 
 def test_threshold_suggestion():
