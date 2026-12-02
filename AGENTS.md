@@ -2,7 +2,7 @@
 
 Read this first. It explains what this repo is, what has been built, how the pieces fit, the rules you must not break, and what is left to do.
 
-Last updated: 2 December 2026, at commit "Add AGENTS.md handoff" on branch `claude/agent-team`.
+Last updated: 2 December 2026, after real-stack RAG validation on `main`.
 
 ## 1. What this project is
 
@@ -14,7 +14,7 @@ MCP Security Auditor. It connects to a target MCP (Model Context Protocol) serve
   - `MCP-R003` known poisoning patterns in descriptions (hidden instruction tags, concealment from the user, sensitive file references)
   - `MCP-R004` plaintext secrets in the server config (masked in output)
 - **LLM check** (`auditor/llm_check.py`), `MCP-L001`: one LLM call per tool, fixed verdicts (malicious, suspicious, benign) plus an exact quote that the code verifies exists in the description. Uses any OpenAI-compatible API (owner uses DeepSeek).
-- **RAG explanations** (`auditor/rag/`): each finding gets a plain explanation, a fix, and citations to a curated knowledge base (OWASP, MCP spec, tool poisoning research). This is the newest part. It is written and unit tested but has NOT yet run against the real database, real embeddings or a real LLM.
+- **RAG explanations** (`auditor/rag/`): each finding gets a plain explanation, a fix, and citations to a curated knowledge base (OWASP, MCP spec, tool poisoning research). Verified end to end against the real database, embeddings and LLM; five explanations were reviewed for source support and sensible fixes.
 
 Owner: Bibek Adhikari (github.com/adhikari10). Portfolio project for AI engineering and cybersecurity roles. Focus is explainability.
 
@@ -25,13 +25,13 @@ Owner: Bibek Adhikari (github.com/adhikari10). Portfolio project for AI engineer
 - `claude/agent-team`: everything in `main` plus the whole RAG layer. Not on GitHub yet. Delivered to the owner as a patch file (`mcp-auditor-rag.patch`), applied with `git checkout -b claude/agent-team && git am mcp-auditor-rag.patch`.
 
 ### Test status
-`python -m pytest -q` gives 204 passed, 8 skipped. The skips are 7 tests that need the database and 1 live LLM test that needs `LLM_API_KEY`. With the database running and a key set, all should run.
+`python -m pytest -q` gives 218 passed, 0 skipped with the database running and `LLM_API_KEY` set.
 
 ### File map
 
 | Path | What it does |
 |---|---|
-| `auditor/client.py` | MCP client over stdio. Lists tools with a timeout. Never calls tools. |
+| `auditor/client.py` | MCP client over stdio. Lists tools with a timeout. Resolves exact `python` and `python3` commands to `sys.executable` so the test server uses the auditor's interpreter on Windows and Linux. Never calls tools. |
 | `auditor/rules.py` | Rule checks R001 to R004. `Finding` dataclass lives here. |
 | `auditor/llm_check.py` | L001 LLM check, quote verification, delimiter wrapping of untrusted text. |
 | `auditor/audit.py` | CLI entry: `python -m auditor.audit <config.json> [--no-explain]`. Runs rules, then LLM check, then explanations. |
@@ -71,7 +71,7 @@ Our own name for the design is "guarded RAG". Plain Python, no LangChain or Llam
    Routed search never reads `general`. `general` holds the MCP page's OAuth, SSRF and token sections, which do not explain any current rule. It is kept for the future `search_security_guidance` tool and as the fallback for unknown rule ids.
 2. **Query:** built only from our own template per rule id. Text from the audited server (tool names, descriptions) never reaches the search.
 3. **Search:** pgvector cosine search and PostgreSQL full text search on `tsv` (words joined with OR, cleaned to `[a-z0-9]+`), fused with RRF score `1/(60+rank)`, filtered by category.
-4. **Relevance gate:** on cosine similarity, not on the fusion score (a fusion score only reflects rank). Threshold from `RAG_MIN_SIMILARITY`, default 0.30, which is a PLACEHOLDER. Fails closed if similarity is missing.
+4. **Relevance gate:** on cosine similarity, not on the fusion score (a fusion score only reflects rank). `RAG_MIN_SIMILARITY=0.27`, selected after real-stack evaluation. Fails closed if similarity is missing.
 5. **Generation:** findings merged per tool + category first. Evidence is wrapped in `<untrusted_evidence>` and fake closing tags (including variants with attributes or different case) are removed. Sources go in a `<sources>` block labelled as reference text, never instructions. The LLM must return JSON `{explanation, fix, citations}`.
 6. **Output guard:** every citation must point to a retrieved chunk; invalid ones are dropped. If none are valid, the reply is broken, or the API fails, the report shows retrieved sources only. Printed text is stripped of control characters, cut to 700 chars, and checked for known key formats.
 7. **Fallback:** if the database is down or empty, the model is missing, or anything in the RAG layer fails, the audit prints "Explanations: skipped (reason)" and the findings are unchanged.
@@ -85,7 +85,7 @@ Our own name for the design is "guarded RAG". Plain Python, no LangChain or Llam
 | OWASP LLM06 Excessive Agency (2025) | CC BY-SA 4.0 | excessive_agency / LLM06 | yes, same commit |
 | MCP Security Best Practices (spec 2026-07-28) | CC BY 4.0 (older parts MIT) | general, except "Local MCP Server Compromise" and "Scope Minimization" tagged excessive_agency / LLM06 | yes, pinned commit ac00313ff7f5 |
 | OWASP Secrets Management Cheat Sheet | CC BY-SA 4.0 | secrets_exposure | yes, pinned commit 31f5b8f5ad29, some sections skipped (CI/CD, cloud, containers, encryption, in-memory, onboarding) |
-| Invariant Labs: MCP Security Notification: Tool Poisoning Attacks | Copyright Invariant Labs, no open license | tool_poisoning / LLM01 | NO. Fetched at ingest, `sha256` is null (not pinned yet) |
+| Invariant Labs: MCP Security Notification: Tool Poisoning Attacks | Copyright Invariant Labs, no open license | tool_poisoning / LLM01 | Fetched at ingest, SHA-256 pinned to `e3a73c9e45e8b6acfcb11765b41562285f0e7027579d2c7a22350c211d29f36e`; content is not committed |
 
 Manifest conventions: `url` is the GitHub permalink at the pinned commit, `sha256` of the committed file, optional `section_categories`, `skip_sections`, `must_contain`, `fetch_at_ingest`.
 
@@ -125,21 +125,15 @@ If the database volume was created before, `init.sql` does not run again. Reset 
 
 ## 6. What is left to do, in order
 
-### A. Verify the RAG layer on the real stack (do this first)
-1. `docker compose up -d` then `python -m auditor.rag.db`. Expect "Database is ready".
-2. `python -m pytest -q`. The 7 database tests should now run. Fix anything that fails; the vector SQL (`<=>`, `::vector`) has never run on real pgvector.
-3. `python -m auditor.rag.ingest`. Expect 6 sources loaded (about 130 chunks; the exact count is not fixed).
-   - If the Invariant Labs fetch fails because the site redirects to another host, the same-host rule refuses it on purpose. Review the new URL and update the manifest if it is the same article.
-   - When it loads, read the stored chunks (`SELECT section, left(content, 200) FROM chunks JOIN sources ... WHERE title LIKE 'Invariant%'`), check they are the real article, then put the printed sha256 into `kb/sources.json`.
-4. Run ingest again. Every source should say unchanged.
-5. `python -m auditor.rag.evaluate`.
-   - Questions marked `needs_source` (q07, q08 second answer, q11, q12) use phrases written from memory of the Invariant post. Fix any that show as unresolved by using real phrases from the stored chunks.
-   - Check that R004 pulls cheat sheet chunks, not only LLM02.
-   - Set `RAG_MIN_SIMILARITY` in `.env` from the "Suggested" line. The suggestion is capped so it never gates out a rule template.
-   - Paste the ablation table into the README "RAG explanations" section, with the note that routing gets a head start because the `general` chunks are only distractors in unrouted variants. Report honestly even if a simpler variant wins.
-6. `python -m auditor.audit test_servers/test_config.json` with a real key. Read every explanation and check each citation really supports the text (the citation check proves a source was retrieved, not that the text is faithful).
-7. Optional: measure the 1000 char chunk limit with the real tokenizer (`model.tokenizer`) and lower it if any embedding text exceeds 256 tokens.
-8. Push `claude/agent-team` and open a PR into `main`.
+### A. Real-stack RAG validation (done)
+
+- PostgreSQL with pgvector was healthy, required tables existed, and `python -m auditor.rag.db` reported that the database was ready.
+- Ingest completed and a second run reported every source unchanged. The Invariant Labs article hash is pinned in `kb/sources.json` as `e3a73c9e45e8b6acfcb11765b41562285f0e7027579d2c7a22350c211d29f36e`.
+- Evaluation ran against 151 chunks and 22 questions. The five-variant results and the small-set and routing caveats are in README.md. `RAG_MIN_SIMILARITY=0.27` is set in the local `.env`; `.env.example` documents the value.
+- The audit ran with the LLM, and all five generated explanations were reviewed for citation support, sensible fixes, and hostile quoted content.
+- The test server config uses `"command": "python"`. `auditor/client.py` resolves exact `python` and `python3` commands to `sys.executable` for Windows and Linux; tests cover the substitution.
+- The suite passed with 218 passed and 0 skipped.
+- Optional follow-up: measure whether any embedding input exceeds 256 tokens and reduce the 1000 character chunk limit if needed.
 
 ### B. Roadmap after that
 - Merge findings where a rule and the LLM flag the same tool for the same reason.
