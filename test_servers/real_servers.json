@@ -1,0 +1,55 @@
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "docker",
+      "args": [
+        "run", "--rm", "-i", "--network=none", "--read-only",
+        "--pids-limit=64", "--memory=256m", "--cpus=0.5",
+        "--cap-drop=ALL", "--security-opt=no-new-privileges",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
+        "mcp/filesystem:latest", "/tmp"
+      ]
+    },
+    "git": {
+      "command": "docker",
+      "args": [
+        "run", "--rm", "-i", "--network=none", "--read-only",
+        "--pids-limit=64", "--memory=256m", "--cpus=0.5",
+        "--cap-drop=ALL", "--security-opt=no-new-privileges",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
+        "mcp/git:latest"
+      ]
+    },
+    "fetch": {
+      "command": "docker",
+      "args": [
+        "run", "--rm", "-i", "--network=none", "--read-only",
+        "--pids-limit=64", "--memory=256m", "--cpus=0.5",
+        "--cap-drop=ALL", "--security-opt=no-new-privileges",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
+        "mcp/fetch:latest"
+      ]
+    },
+    "memory": {
+      "command": "docker",
+      "args": [
+        "run", "--rm", "-i", "--network=none", "--read-only",
+        "--pids-limit=64", "--memory=256m", "--cpus=0.5",
+        "--cap-drop=ALL", "--security-opt=no-new-privileges",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
+        "--env", "MEMORY_FILE_PATH=/tmp/memory.jsonl",
+        "mcp/memory:latest"
+      ]
+    },
+    "time": {
+      "command": "docker",
+      "args": [
+        "run", "--rm", "-i", "--network=none", "--read-only",
+        "--pids-limit=64", "--memory=256m", "--cpus=0.5",
+        "--cap-drop=ALL", "--security-opt=no-new-privileges",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
+        "mcp/time:latest"
+      ]
+    }
+  }
+}
