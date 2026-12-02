@@ -3,7 +3,7 @@
     "DRAFT evaluation set for retrieval, written by junior engineer B. Bibek (the owner) should review and rewrite these questions before the numbers are used anywhere.",
     "Each expected answer points at one specific passage with `contains`: an exact phrase from the document. A phrase survives re-chunking, which a section name of a merged chunk may not.",
     "How matching works: an expected answer matches a chunk when every field given is satisfied. `source` is a case-insensitive substring of the source title or URL. `contains` is a phrase in the chunk text (case and line breaks ignored). `section` is a substring of the chunk section. `owasp_id` must equal the chunk's owasp_id. A question is a hit when any one of its expected answers matches.",
-    "The phrases for the OWASP and MCP documents were checked against the committed files in kb/. The phrases for the Invariant Labs post (q07, q08 second answer, q11, q12) were written from memory because that post is downloaded at ingest and could not be fetched where this was written. They are marked with `needs_source`. If the post is not ingested, or a phrase is wrong, the script lists them as unresolved.",
+    "The Invariant Labs post (q07, q08 second answer, q11 and q12) is fetched at ingest, not committed. Its expected phrases were verified against ingested chunks; needs_source keeps these questions out of committed-only test fixtures.",
     "The script warns about expected answers that match nothing, and about questions that accept more than 3 chunks. Fix both before trusting the numbers.",
     "`off_topic` questions have no answer in the knowledge base and only help to choose the relevance gate. `known_gaps` are real questions the knowledge base cannot answer yet. They are listed, not scored. The former R004 gap (plaintext keys in config) moved to q20 when the OWASP Secrets Management Cheat Sheet was added; q20 to q22 were added by the senior engineer."
   ],
@@ -93,7 +93,7 @@
           "contains": "Tool Poisoning Attack occurs when"
         }
       ],
-      "needs_source": "Invariant Labs post (fetched at ingest, phrases written from memory and not checked)"
+      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures."
     },
     {
       "id": "q08",
@@ -110,7 +110,7 @@
           "contains": "invisible to users"
         }
       ],
-      "needs_source": "Invariant Labs post (fetched at ingest, phrases written from memory and not checked)"
+      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures."
     },
     {
       "id": "q09",
@@ -146,7 +146,7 @@
           "contains": "rug pull"
         }
       ],
-      "needs_source": "Invariant Labs post (fetched at ingest, phrases written from memory and not checked)"
+      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures."
     },
     {
       "id": "q12",
@@ -155,10 +155,10 @@
       "expected": [
         {
           "source": "Invariant",
-          "contains": "shadowing"
+          "contains": "mcp tool shadowing: a malicious server"
         }
       ],
-      "needs_source": "Invariant Labs post (fetched at ingest, phrases written from memory and not checked)"
+      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures."
     },
     {
       "id": "q13",
