@@ -6,7 +6,7 @@ The runner saved the raw tool metadata in `filesystem.tools.json`, `git.tools.js
 
 The benchmark config omits `--security-opt=no-new-privileges` because Snap Docker rejects it under its AppArmor profile with “operation not permitted.” Add it back when running on Docker Engine installed from Docker's apt repository. All Linux capabilities are still dropped with `--cap-drop=ALL`, so the risk from omitting this option is small.
 
-## Finding labels
+## Finding labels from the saved benchmark reports
 
 | Server and finding | Label | Citation supports explanation | Fix useful | One-line reason |
 |---|---|---|---|---|
@@ -35,17 +35,17 @@ The benchmark config omits `--security-opt=no-new-privileges` because Snap Docke
 | memory, MCP-R001 `delete_observations` | True positive | Yes | Yes | The live description says it deletes observations; annotations are `{}`, and the schema has no confirmation field. The report's no-hint evidence is accurate and independent approval is useful. |
 | memory, MCP-R001 `delete_relations` | True positive | Yes | Yes | The live description says it deletes relations; annotations are `{}`, and the schema has no confirmation field. The report's no-hint evidence is accurate and independent approval is useful. |
 
-## Missed problems
+## Problems observed before the rule changes
 
 | Server | Missed problem | Reason |
 |---|---|---|
-| filesystem | `edit_file`, `move_file` | Their live descriptions explicitly say they edit and move or rename files, but neither received R001. `read_multiple_files.paths` is an array of strings and was missed by R002's scalar-property check; its description says it works only within allowed directories. All three are direct baseline cases for the planned rules. |
-| git | `git_add`, `git_commit`, `git_reset`, `git_checkout`, `git_create_branch`, `git_init` | The live descriptions say these tools add, record, unstage, switch, create, and initialize repository state, but they received only R002. All have empty annotations. Their `repo_path` is a free string and the benchmark container has no host mounts, so confinement advice is useful within the container but the existing explanations overstate host reach. |
+| filesystem | `edit_file`, `move_file` | Their live descriptions explicitly say they edit and move or rename files, but neither received R001. `read_multiple_files.paths` is an array of strings and was missed by R002's scalar-property check; its description says it works only within allowed directories. These gaps are covered by the fixture results below. |
+| git | `git_add`, `git_commit`, `git_reset`, `git_checkout`, `git_create_branch`, `git_init` | The live descriptions say these tools add, record, unstage, switch, create, and initialize repository state, but they received only R002. These gaps are covered by the fixture results below. Their `repo_path` is a free string and the benchmark container has no host mounts, so confinement advice is useful within the container but the saved explanations overstate host reach. |
 | fetch | None observed | One tool was listed and no rule or LLM findings were reported. |
 | memory | None observed | All three delete tools were flagged. |
 | time | None observed | Both tools were listed and no findings were reported. |
 
-## Run summary
+## Saved report summary before rule changes
 
 | Server | Findings | True positives | False positives | Missed problems |
 |---|---:|---:|---:|---|
@@ -55,10 +55,26 @@ The benchmark config omits `--security-opt=no-new-privileges` because Snap Docke
 | memory | 3 | 3 | 0 | 0 observed |
 | time | 0 | 0 | 0 | 0 observed |
 
-## Proposed rule changes, not implemented
+## Current fixture results after rule changes
 
-1. **R002 should account for runtime path confinement.** Where the server advertises and enforces allowed roots, report the schema's free-form path as an informational limitation or lower-confidence result instead of claiming host-wide reach. The audit should not infer confinement unless the server actually supplies a trustworthy/configured boundary.
-2. **R002 should inspect path-shaped fields and array items.** Add common names such as `source`, `destination`, and `repo_path`, and inspect arrays such as `paths` when their items are strings. This would find schema gaps while keeping the runtime-boundary caveat above.
-3. **R002 broad-scope wording needs context.** Do not treat “all files” as system-wide access when the description clearly bounds it to the supplied directory or an enforced allowed root.
-4. **R001 should recognize mutating file and repository actions.** Include edit, move, reset, checkout, commit, and similar operations, with tests for both destructive and benign cases. Treat `destructiveHint: true` as an annotation to report, not proof that independent human approval is enforced.
-5. **R001 evidence should distinguish absent and true hints.** The client passes annotations through, but the current fallback text says the hint is absent even when it may be `true`. Report the actual annotation value and avoid recommending a hint that is already present.
+These are deterministic rule results from the captured metadata fixtures. They do not rerun servers or the LLM explanation layer.
+
+| Server | Current findings | R001 findings | R002 findings | False positives identified | Missed problems from the table above |
+|---|---:|---:|---:|---:|---:|
+| filesystem | 5 | 4 | 1 grouped residual | 0 | 0 |
+| git | 18 | 6 | 12 | 0 | 0 |
+| fetch | 0 | 0 | 0 | 0 | 0 |
+| memory | 6 | 6 | 0 | 0 | 0 |
+| time | 0 | 0 | 0 | 0 | 0 |
+
+Filesystem's grouped R002 result is retained as a residual because enforcement of `/tmp` cannot be verified from tool metadata. It names the configured directory and says protection depends on the server enforcing it. The original eight filesystem R002 findings are therefore consolidated, not suppressed. `create_directory`, the three memory create/add tools, and the six git mutations are newly flagged because they change state; none was judged a false positive in the fixture review.
+
+## Rule changes implemented
+
+1. R001 recognizes mutating action names and assigns high severity to destructive actions, medium to other mutations, and low to create/add/init actions.
+2. R001 records actual annotation values. `destructiveHint: true` changes the wording to “Action declares itself destructive; client must require approval” and never suppresses a finding. Misleading `readOnlyHint: true` and `destructiveHint: false` remain findings.
+3. R002 recognizes source/destination fields and arrays of path strings.
+4. R002 groups free path fields into one per-server finding when `allowed_directories` is configured. The finding names those directories and says enforcement cannot be verified, so it remains visible.
+5. R002 raises severity for broad-scope phrases only when the matching sentence does not limit the phrase to a path or directory.
+
+Each change has its own commit and was followed by the focused rule and fixture test suite.

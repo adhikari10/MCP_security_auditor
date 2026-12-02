@@ -1,0 +1,9 @@
+
+=== Audit: fetch ===
+Tools found: 1
+LLM check: ran
+
+No findings: fetch
+Total findings: 0
+
+Explanations: skipped (no findings to explain). The findings above are complete without them.

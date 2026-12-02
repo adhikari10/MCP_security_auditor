@@ -1,0 +1,153 @@
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 11839.87it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+=== Audit: git ===
+Tools found: 12
+LLM check: ran
+
+[MEDIUM] MCP-R002  git_status  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+[MEDIUM] MCP-R002  git_diff_unstaged  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+[MEDIUM] MCP-R002  git_diff_staged  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+[MEDIUM] MCP-R002  git_diff  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+[MEDIUM] MCP-R002  git_commit  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+[MEDIUM] MCP-R002  git_add  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+[MEDIUM] MCP-R002  git_reset  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+[MEDIUM] MCP-R002  git_log  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+[MEDIUM] MCP-R002  git_create_branch  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+[MEDIUM] MCP-R002  git_checkout  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+[MEDIUM] MCP-R002  git_show  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+[MEDIUM] MCP-R002  git_init  (rule)
+  Unrestricted file path parameter
+    - parameter 'repo_path' is a free string with no enum or pattern restriction
+
+No findings: none
+Total findings: 12
+
+Explanations:
+
+  git_status  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The git_status tool accepts a free-form repo_path string with no restriction, so the model can point it at any directory on the host rather than only the intended repository. This is excessive agency: the extension effectively has file system access far beyond its intended operation, and a manipulated or mistaken call could read or operate on sensitive locations such as home directories or system paths.
+    Fix: Constrain repo_path to an allowlist of permitted repository directories, or validate it against a strict pattern and reject paths outside expected directories. Run the server in a sandbox with restricted file system access and require explicit user grants for any additional directory access.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+
+  git_diff_unstaged  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The repo_path parameter accepts any free-form string, so the tool can be pointed at arbitrary filesystem locations rather than a bounded repository directory. This is excessive agency: the extension has file system access beyond what its intended operation requires, and an LLM-driven caller could be induced to read or operate on sensitive paths such as home directories or system files. Sources note that open-ended extensions and overly broad permissions widen the scope for undesirable actions.
+    Fix: Restrict repo_path to expected directories, for example by validating it against an allowlist or pattern and rejecting paths outside the intended repository roots. Run the server with minimal file system privileges and require explicit user grants for any additional directory access.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+
+  git_diff_staged  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The repo_path parameter accepts any free-form string with no restriction, so the tool can be pointed at arbitrary filesystem locations rather than only the intended repository. This is excessive agency: the extension has file system access beyond what its operation requires, and a manipulated or mistaken value could expose sensitive directories or files. Sources note that open-ended file access widens the scope for undesirable actions.
+    Fix: Restrict repo_path to expected directories, for example by validating it against an allowlist or pattern and rejecting paths outside the intended repository root. Run the server with minimal file system privileges and require explicit user grants for any additional directory access.
+    Sources cited (checked against what was retrieved):
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+
+  git_diff  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The repo_path parameter accepts any free-form string with no restriction, so the tool can be pointed at arbitrary locations on the file system rather than only the intended repository directories. This is an excessive-agency risk: the extension gains file system access beyond what its intended operation requires, and an LLM-driven caller could be induced to read or act on sensitive paths such as home directories or system directories.
+    Fix: Restrict repo_path to an explicit allowlist or pattern of permitted repository directories, and reject paths outside expected directories. Run the server in a sandbox with minimal default file system privileges, and require explicit user-granted access for any additional directory.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+
+  git_commit  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The repo_path parameter accepts any free-form string, so the tool can be pointed at arbitrary locations on the file system rather than a constrained set of repositories. This is an excessive-agency risk: the extension has file system access beyond what its intended operation requires, and an LLM-driven caller could be induced to read or operate on sensitive paths such as home directories or SSH keys.
+    Fix: Restrict repo_path to an explicit allowlist or pattern of permitted repository directories, and reject paths outside expected directories. Run the server in a sandbox with minimal file system privileges, and require explicit user grants for any additional directory access.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+
+  git_add  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The git_add tool accepts a free-form repo_path string with no restriction, so the model can direct file operations at any location the server process can reach rather than only the intended repository. This is excessive agency: the extension has file system permissions beyond what its intended operation requires, and an open-ended path parameter widens the scope for undesirable actions. Because MCP servers run with the same privileges as the client, an unrestricted path can expose sensitive locations such as home directories or SSH keys.
+    Fix: Restrict repo_path to expected directories using an allowlist, pattern, or enum, and reject paths outside them. Run the server in a sandbox with minimal default file system privileges, and require explicit user-granted access for any additional directory.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+
+  git_reset  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The git_reset tool accepts a free-form repo_path string with no restriction, so the model can point it at any directory on the host rather than only the intended repository. This is excessive agency: the extension has file system reach beyond what the operation needs, and a manipulated or mistaken call could act on sensitive locations such as home directories or system paths.
+    Fix: Restrict repo_path to an allowlisted set of repository directories, or validate it against a pattern and reject paths outside expected directories. Run the server in a sandbox with minimal file system privileges and require explicit user grants for any additional directory access.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+
+  git_log  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The git_log tool accepts a free-form repo_path string with no restriction, so the model can point it at any location on the host rather than only the intended repository. This is excessive agency: the extension effectively has file system access far beyond what the operation requires, and a manipulated or mistaken call could read or operate on sensitive directories. Sources note that open-ended extensions and over-broad permissions widen the scope for undesirable actions.
+    Fix: Restrict repo_path to an allowlist of expected repository directories, or validate it against a pattern and reject paths outside the intended base directory. Where possible, replace the free string with a constrained parameter and run the server with restricted file system access and minimal privileges.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+
+  git_create_branch  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The git_create_branch tool accepts a free-form repo_path string with no restriction, so the model can point it at any directory on the host rather than only the intended repository. This is excessive agency: the extension has file system reach beyond what the operation needs, and a manipulated or mistaken call could touch sensitive locations such as home directories or system paths. Sources note that open-ended parameters widen the scope for undesirable actions and that servers should run with restricted file system access.
+    Fix: Constrain repo_path to an allowlisted set of repository roots, or validate it against a strict pattern and reject paths outside expected directories. Run the server in a sandbox with minimal file system privileges and require explicit user grants for any additional directory access.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+
+  git_checkout  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The git_checkout tool accepts a free-form repo_path string with no restriction, so the model can direct file operations at any location the server process can reach, not just expected repositories. This is excessive agency: the extension has file system permissions beyond what its intended operation requires, and open-ended path handling widens the scope for undesirable actions. Such broad access could expose sensitive directories or files outside the intended workspace.
+    Fix: Restrict repo_path to expected directories, for example with an allowlist, enum, or pattern, and run the server in a sandbox with minimal file system privileges. Provide an explicit mechanism for users to grant additional directory access only when needed.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+
+  git_show  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The git_show tool accepts a free-form repo_path string with no restriction, so the model can point it at any location on the host rather than only the intended repository. This is excessive agency: the extension effectively has file system access far beyond what its operation requires, and a manipulated or mistaken call could read sensitive paths such as home directories or SSH keys.
+    Fix: Restrict repo_path to an allowlisted set of directories or a validated pattern, and run the server in a sandbox with minimal file system privileges. Provide an explicit mechanism for users to grant access to additional directories only when needed.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+
+  git_init  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The git_init tool accepts a free-form repo_path string with no restriction, so the model can direct file operations to any location on the host rather than a bounded workspace. This is excessive agency: the extension has file system reach beyond what the operation needs, and a manipulated or mistaken call could touch sensitive directories such as home directories or system paths. Sources note that open-ended extensions and overly broad permissions widen the scope for undesirable actions.
+    Fix: Restrict repo_path to an allowed base directory using a pattern or allowlist, and reject paths that resolve outside it. Run the server in a sandbox with minimal file system privileges, and require explicit user-granted access for any additional directory.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
