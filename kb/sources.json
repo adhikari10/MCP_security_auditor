@@ -76,7 +76,7 @@
       "license": "Copyright Invariant Labs AG, no open license. Not redistributed here, fetched at ingest for local use only.",
       "attribution": "Luca Beurer-Kellner and Marc Fischer, Invariant Labs, 2025.",
       "fetch_at_ingest": true,
-      "sha256": null,
+      "sha256": "e3a73c9e45e8b6acfcb11765b41562285f0e7027579d2c7a22350c211d29f36e",
       "category": "tool_poisoning",
       "owasp_id": "LLM01",
       "must_contain": ["Tool Poisoning"],
