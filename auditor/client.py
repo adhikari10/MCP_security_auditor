@@ -18,6 +18,11 @@ from mcp.client.stdio import stdio_client
 TIMEOUT_SECONDS = 15
 
 
+def resolve_server_command(command: str) -> str:
+    """Use the auditor's interpreter for portable Python server commands."""
+    return sys.executable if command in {"python", "python3"} else command
+
+
 def load_server_config(config_path: str) -> dict[str, dict]:
     """Read an MCP client config file and return its server entries."""
     data = json.loads(Path(config_path).read_text(encoding="utf-8"))
@@ -29,7 +34,7 @@ async def list_target_tools(command: str, args: list[str]) -> list[dict]:
     # Note: we deliberately do NOT pass the config's "env" block here.
     # It can contain secrets, and the auditor has no reason to hand
     # secrets to a server it doesn't trust.
-    params = StdioServerParameters(command=command, args=args)
+    params = StdioServerParameters(command=resolve_server_command(command), args=args)
 
     # A malicious or broken server could hang forever. Give up after a limit.
     with anyio.fail_after(TIMEOUT_SECONDS):

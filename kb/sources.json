@@ -1,0 +1,86 @@
+{
+  "_about": "Every document in the knowledge base is listed here. 'file' is a committed copy (only for openly licensed text) and 'sha256' is the hash of that exact file. Sources with 'fetch_at_ingest' are downloaded when you run ingest and are never committed. See kb/README.md for licenses and attribution.",
+  "sources": [
+    {
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM01 Prompt Injection",
+      "url": "https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM01_PromptInjection.md",
+      "version": "2025 (repo commit 99f4395589bd)",
+      "license": "CC-BY-SA-4.0",
+      "attribution": "OWASP Top 10 for LLM Applications 2025, by the OWASP GenAI Security Project. Unmodified copy.",
+      "retrieved_from": "https://raw.githubusercontent.com/OWASP/www-project-top-10-for-large-language-model-applications/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM01_PromptInjection.md",
+      "file": "owasp-llm-top10-2025/LLM01_PromptInjection.md",
+      "sha256": "0b6c84e994ed7e2813ae4d758259adcd6344c20f48b14a65fb1c59e61871a1b9",
+      "category": "tool_poisoning",
+      "owasp_id": "LLM01",
+      "skip_sections": ["Reference Links", "Related Frameworks and Taxonomies"]
+    },
+    {
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM02 Sensitive Information Disclosure",
+      "url": "https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM02_SensitiveInformationDisclosure.md",
+      "version": "2025 (repo commit 99f4395589bd)",
+      "license": "CC-BY-SA-4.0",
+      "attribution": "OWASP Top 10 for LLM Applications 2025, by the OWASP GenAI Security Project. Unmodified copy.",
+      "retrieved_from": "https://raw.githubusercontent.com/OWASP/www-project-top-10-for-large-language-model-applications/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM02_SensitiveInformationDisclosure.md",
+      "file": "owasp-llm-top10-2025/LLM02_SensitiveInformationDisclosure.md",
+      "sha256": "bdfa1bcba7575ff7c1804c141cc7944c580cff5cae2e8d9a1bff2b39c40a60f6",
+      "category": "secrets_exposure",
+      "owasp_id": "LLM02",
+      "skip_sections": ["Reference Links", "Related Frameworks and Taxonomies"]
+    },
+    {
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency",
+      "url": "https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md",
+      "version": "2025 (repo commit 99f4395589bd)",
+      "license": "CC-BY-SA-4.0",
+      "attribution": "OWASP Top 10 for LLM Applications 2025, by the OWASP GenAI Security Project. Unmodified copy.",
+      "retrieved_from": "https://raw.githubusercontent.com/OWASP/www-project-top-10-for-large-language-model-applications/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md",
+      "file": "owasp-llm-top10-2025/LLM06_ExcessiveAgency.md",
+      "sha256": "e96b52b5f47b4d3443f0226498f6764d8701be9ed9984625bf63b6c43b7b96a5",
+      "category": "excessive_agency",
+      "owasp_id": "LLM06",
+      "skip_sections": ["Reference Links", "Related Frameworks and Taxonomies"]
+    },
+    {
+      "title": "Model Context Protocol: Security Best Practices",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practices.mdx",
+      "version": "2026-07-28 (repo commit ac00313ff7f5)",
+      "license": "CC-BY-4.0 (documentation; older contributions MIT, see the LICENSE file in the source repo)",
+      "attribution": "Model Context Protocol documentation. Copyright Model Context Protocol a Series of LF Projects, LLC. Unmodified copy.",
+      "retrieved_from": "https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practices.mdx",
+      "file": "mcp-spec/security_best_practices.mdx",
+      "sha256": "84f36fe4989fc53bf9a4cc9388bc4e44f63c8b003851814af86d9ef3fdc17d04",
+      "category": "general",
+      "owasp_id": null,
+      "section_categories": [
+        {"match": "Local MCP Server Compromise", "category": "excessive_agency", "owasp_id": "LLM06"},
+        {"match": "Scope Minimization", "category": "excessive_agency", "owasp_id": "LLM06"}
+      ]
+    },
+    {
+      "title": "OWASP Cheat Sheet Series: Secrets Management Cheat Sheet",
+      "url": "https://github.com/OWASP/CheatSheetSeries/blob/31f5b8f5ad2995371f3a645349dd3f9e5af3a558/cheatsheets/Secrets_Management_Cheat_Sheet.md",
+      "version": "repo commit 31f5b8f5ad29",
+      "license": "CC-BY-SA-4.0",
+      "attribution": "OWASP Cheat Sheet Series, Secrets Management Cheat Sheet, by the OWASP Cheat Sheet Series contributors. Unmodified copy.",
+      "retrieved_from": "https://raw.githubusercontent.com/OWASP/CheatSheetSeries/31f5b8f5ad2995371f3a645349dd3f9e5af3a558/cheatsheets/Secrets_Management_Cheat_Sheet.md",
+      "file": "owasp-cheat-sheets/Secrets_Management_Cheat_Sheet.md",
+      "sha256": "c7b67badc6e5990da90d1942f48b73e6e354f157de9b4eee56381cf4a906ae61",
+      "category": "secrets_exposure",
+      "owasp_id": null,
+      "skip_sections": ["2.4.1 Architectural Patterns for Automated Rotation", "2.5 Handling Secrets in Memory", "2.9 Downtime, Break-glass, Backup and Restore", "2.11 Metadata: prepare to move the secret", "3 Continuous Integration (CI) and Continuous Deployment (CD)", "4 Cloud Providers", "5 Containers & Orchestrators", "6 Implementation Guidance", "7 Encryption", "10 Related Cheat Sheets & further reading", "References"]
+    },
+    {
+      "title": "Invariant Labs: MCP Security Notification: Tool Poisoning Attacks",
+      "url": "https://invariantlabs.ai/blog/mcp-security-notification",
+      "version": "2025-04-01",
+      "license": "Copyright Invariant Labs AG, no open license. Not redistributed here, fetched at ingest for local use only.",
+      "attribution": "Luca Beurer-Kellner and Marc Fischer, Invariant Labs, 2025.",
+      "fetch_at_ingest": true,
+      "sha256": "e3a73c9e45e8b6acfcb11765b41562285f0e7027579d2c7a22350c211d29f36e",
+      "category": "tool_poisoning",
+      "owasp_id": "LLM01",
+      "must_contain": ["Tool Poisoning"],
+      "skip_sections": ["About Invariant"]
+    }
+  ]
+}

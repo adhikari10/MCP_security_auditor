@@ -1,3 +1,6 @@
 mcp>=2.3,<3
 openai>=1.0
 python-dotenv>=1.0
+# RAG layer: PostgreSQL driver and the embedding model (pulls in torch, a large download)
+psycopg[binary]>=3.1
+sentence-transformers>=3.0
