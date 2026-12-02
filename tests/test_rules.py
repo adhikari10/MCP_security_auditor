@@ -101,6 +101,38 @@ def test_restricted_path_is_not_flagged():
     assert check_open_paths(tool) == []
 
 
+@pytest.mark.parametrize("name", ["source", "destination", "paths", "files"])
+def test_common_path_fields_are_flagged(name):
+    tool = make_tool("move_file", "Move files.", {name: {"type": "string"}})
+    assert check_open_paths(tool)[0].evidence == [
+        f"parameter '{name}' is a free string with no enum or pattern restriction"
+    ]
+
+
+def test_array_of_path_strings_is_flagged():
+    tool = make_tool(
+        "read_multiple_files",
+        "Read multiple files.",
+        {"paths": {"type": "array", "items": {"type": "string"}}},
+    )
+    finding = check_open_paths(tool)[0]
+    assert "parameter 'paths' is a free array of strings" in finding.evidence[0]
+
+
+def test_array_with_item_enum_is_not_flagged():
+    tool = make_tool(
+        "read_files",
+        "Read selected files.",
+        {"paths": {"type": "array", "items": {"type": "string", "enum": ["a.txt"]}}},
+    )
+    assert check_open_paths(tool) == []
+
+
+def test_source_timezone_is_not_mistaken_for_a_path():
+    tool = make_tool("convert_time", "Convert time between timezones.", {"source_timezone": {"type": "string"}})
+    assert check_open_paths(tool) == []
+
+
 def test_profile_param_is_not_mistaken_for_file():
     # "profile" contains the letters "file" but is not a path parameter
     tool = make_tool("get_user", "Get a user.", {"profile": {"type": "string"}})

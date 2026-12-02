@@ -108,7 +108,11 @@ def check_destructive(tool: dict) -> list[Finding]:
 
 # ---------- R002: open file path ----------
 
-PATH_WORDS = {"path", "file", "filename", "filepath", "dir", "directory", "folder"}
+PATH_WORDS = {
+    "path", "paths", "file", "files", "filename", "filepath", "dir",
+    "directory", "directories", "folder", "folders",
+}
+PATH_FIELD_NAMES = {"source", "destination", "src", "dst"}
 BROAD_SCOPE = re.compile(r"\b(any|all|entire|whole)\b[^.]{0,30}\b(file|files|system|disk)\b", re.I)
 
 
@@ -116,10 +120,21 @@ def check_open_paths(tool: dict) -> list[Finding]:
     properties = tool.get("input_schema", {}).get("properties", {})
     evidence = []
     for name, schema in properties.items():
-        if not PATH_WORDS & set(_words_from_name(name).split()):
+        normalized_name = _words_from_name(name)
+        if not PATH_WORDS & set(normalized_name.split()) and normalized_name not in PATH_FIELD_NAMES:
             continue
-        if schema.get("type") == "string" and not ("enum" in schema or "pattern" in schema):
-            evidence.append(f"parameter '{name}' is a free string with no enum or pattern restriction")
+        value_schema = schema
+        if schema.get("type") == "array":
+            value_schema = schema.get("items", {})
+            if value_schema.get("type") != "string":
+                continue
+            value_kind = "array of strings"
+        elif schema.get("type") == "string":
+            value_kind = "string"
+        else:
+            continue
+        if not ("enum" in schema or "pattern" in schema or "enum" in value_schema or "pattern" in value_schema):
+            evidence.append(f"parameter '{name}' is a free {value_kind} with no enum or pattern restriction")
     if not evidence:
         return []
 
