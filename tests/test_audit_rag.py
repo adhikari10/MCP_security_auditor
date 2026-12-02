@@ -6,6 +6,8 @@ runs without launching a server or calling an API.
 """
 
 import json
+import subprocess
+import sys
 
 import pytest
 
@@ -137,3 +139,39 @@ async def test_no_explain_never_touches_the_rag_layer(config, monkeypatch, capsy
     assert "Total findings: 3" in out
     assert "Explanations: off (--no-explain)." in out
     assert SECRET not in out
+
+
+@pytest.mark.anyio
+async def test_failed_tool_listing_marks_audit_incomplete_and_returns_failure(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "empty-config.json"
+    path.write_text(json.dumps({"mcpServers": {"offline": {"command": "docker", "args": []}}}))
+
+    async def fail_to_list_tools(command, args):
+        raise RuntimeError("Connection closed")
+
+    monkeypatch.setattr(audit_module, "list_target_tools", fail_to_list_tools)
+    result = await audit_module.audit(str(path), explain=False)
+    out = capsys.readouterr().out
+
+    assert result == 1
+    assert "AUDIT INCOMPLETE: could not list tools" in out
+    assert "No findings:" not in out
+    assert "Total findings: 0" in out
+
+
+def test_cli_exits_nonzero_when_server_command_cannot_start(tmp_path):
+    path = tmp_path / "missing-server.json"
+    path.write_text(json.dumps({
+        "mcpServers": {"offline": {"command": "missing-mcp-server-command-123", "args": []}}
+    }))
+
+    result = subprocess.run(
+        [sys.executable, "-m", "auditor.audit", str(path), "--no-explain"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "AUDIT INCOMPLETE: could not list tools" in result.stdout
+    assert "No findings:" not in result.stdout
