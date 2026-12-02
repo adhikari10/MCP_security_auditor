@@ -1,6 +1,6 @@
 # Real-server finding labels
 
-The successful reports are saved as `filesystem.txt`, `git.txt`, `fetch.txt`, `memory.txt`, and `time.txt`. The earlier failed starts are retained as `*.failed.txt` diagnostics and are not included below.
+The successful reports are saved as `filesystem.txt`, `git.txt`, `fetch.txt`, `memory.txt`, and `time.txt`.
 
 The runner saved the raw tool metadata in `filesystem.tools.json`, `git.tools.json`, `fetch.tools.json`, `memory.tools.json`, and `time.tools.json`. Labels below use the actual descriptions, input schemas, annotations, reports, and benchmark container configuration. All five servers returned their tool lists successfully. The filesystem and memory records declare empty annotations (`{}`), so the audit's “no destructive hint” statements are accurate for these runs, regardless of what upstream source code may declare.
 
