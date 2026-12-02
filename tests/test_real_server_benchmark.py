@@ -1,0 +1,26 @@
+from benchmarks.real_servers.run import report_failed
+
+
+def test_runner_treats_connection_failure_as_failed_audit():
+    report = "Could not list tools (MCPError: Connection closed). No findings: none"
+    assert report_failed(0, report)
+
+
+def test_runner_treats_sudo_auth_failure_as_failed_audit():
+    assert report_failed(0, "sudo: a terminal is required to authenticate")
+
+
+def test_runner_accepts_successful_empty_audit():
+    assert report_failed(0, "Tools found: 0\nNo findings: none")
+
+
+def test_runner_rejects_report_without_a_tool_count():
+    assert report_failed(0, "No findings: none")
+
+
+def test_runner_accepts_successful_audit_with_tools():
+    assert not report_failed(0, "Tools found: 2\nTotal findings: 0")
+
+
+def test_runner_keeps_nonzero_exit_as_failure():
+    assert report_failed(1, "Could not load configuration")

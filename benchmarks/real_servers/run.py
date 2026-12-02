@@ -1,6 +1,7 @@
 """Run each isolated public MCP reference server and save its audit report."""
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -9,6 +10,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "test_servers" / "real_servers.json"
 OUTPUT = Path(__file__).resolve().parent
+FAILURE_MARKERS = (
+    "Could not list tools",
+    "sudo: a terminal is required",
+    "sudo: a password is required",
+)
+
+
+def report_failed(returncode: int, report_text: str) -> bool:
+    """The audit CLI can return zero after an MCP startup failure."""
+    tool_count = re.search(r"^Tools found: (\d+)$", report_text, re.MULTILINE)
+    return (
+        returncode != 0
+        or any(marker in report_text for marker in FAILURE_MARKERS)
+        or tool_count is None
+        or int(tool_count.group(1)) == 0
+    )
 
 
 def main() -> int:
@@ -31,9 +48,14 @@ def main() -> int:
                     stderr=subprocess.STDOUT,
                     check=False,
                 )
-            print(f"{name}: saved {report_path.name} (exit {result.returncode})")
-            if result.returncode:
+            report_text = report_path.read_text(encoding="utf-8")
+            if report_failed(result.returncode, report_text):
+                failed_path = OUTPUT / f"{name}.failed.txt"
+                report_path.replace(failed_path)
+                print(f"{name}: audit failed; saved diagnostic as {failed_path.name}")
                 failures.append(name)
+            else:
+                print(f"{name}: saved {report_path.name}")
     if failures:
         print("Failed server audits: " + ", ".join(failures))
         return 1
