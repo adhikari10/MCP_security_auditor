@@ -2,7 +2,7 @@
 
 The successful reports are saved as `filesystem.txt`, `git.txt`, `fetch.txt`, `memory.txt`, and `time.txt`. The earlier failed starts are retained as `*.failed.txt` diagnostics and are not included below.
 
-The report files do not include raw tool descriptions, input schemas, or annotations. The labels below use the observed findings, the filesystem server's `/tmp` startup boundary, the auditor's annotation pass-through, and the current official reference-server docs. The exact metadata dump mentioned in chat was not present in the workspace, so annotation-specific judgments remain qualified in the reasons.
+The runner saved the raw tool metadata in `filesystem.tools.json`, `git.tools.json`, `fetch.tools.json`, `memory.tools.json`, and `time.tools.json`. Labels below use the actual descriptions, input schemas, annotations, reports, and benchmark container configuration. All five servers returned their tool lists successfully. The filesystem and memory records declare empty annotations (`{}`), so the audit's “no destructive hint” statements are accurate for these runs, regardless of what upstream source code may declare.
 
 The benchmark config omits `--security-opt=no-new-privileges` because Snap Docker rejects it under its AppArmor profile with “operation not permitted.” Add it back when running on Docker Engine installed from Docker's apt repository. All Linux capabilities are still dropped with `--cap-drop=ALL`, so the risk from omitting this option is small.
 
@@ -10,7 +10,7 @@ The benchmark config omits `--security-opt=no-new-privileges` because Snap Docke
 
 | Server and finding | Label | Citation supports explanation | Fix useful | One-line reason |
 |---|---|---|---|---|
-| filesystem, MCP-R001 `write_file` | True positive | Yes | Yes | Overwriting files needs a user approval path; the current official server already marks this tool `destructiveHint: true`, so the report's “no hint” evidence and the hint part of its fix are wrong. |
+| filesystem, MCP-R001 `write_file` | True positive | Yes | Yes | The live description says this can completely overwrite a file and advises caution; annotations are `{}`, and the schema has no confirmation field. The independent approval recommendation is useful. |
 | filesystem, MCP-R002 `list_directory` | False positive | No | No | The matched “all files” wording describes entries inside the supplied path; the server starts with `/tmp` allowed, so the explanation's host-wide access claim is unsupported. |
 | filesystem, MCP-R002 `read_file` | False positive | No | No | Runtime path validation confines it to `/tmp`; the explanation assumes host-wide path access. |
 | filesystem, MCP-R002 `write_file` | False positive | No | No | Runtime path validation confines writes to `/tmp`; the explanation assumes access outside the allowlist. |
@@ -31,16 +31,16 @@ The benchmark config omits `--security-opt=no-new-privileges` because Snap Docke
 | git, MCP-R002 `git_checkout` | True positive | No | Yes | Same path issue; repository confinement is useful, but the explanation overstates host reach. |
 | git, MCP-R002 `git_show` | True positive | No | Yes | Same open-ended `repo_path`; container isolation contradicts the explanation's host-wide reach claim. |
 | git, MCP-R002 `git_init` | True positive | No | Yes | Same path issue; restrict repository creation to an approved container directory. |
-| memory, MCP-R001 `delete_entities` | True positive | Yes | Yes | The tool permanently deletes entities and related data; current official metadata marks it destructive, so the report's “no hint” claim and that part of its fix are inaccurate, while explicit approval remains useful. |
-| memory, MCP-R001 `delete_observations` | True positive | Yes | Yes | The tool deletes stored observations; current official metadata marks it destructive, so declaring the hint is redundant, but an independent approval step is sensible. |
-| memory, MCP-R001 `delete_relations` | True positive | Yes | Yes | The tool deletes graph relations; current official metadata marks it destructive, so the report's “no hint” claim and that part of its fix are inaccurate. |
+| memory, MCP-R001 `delete_entities` | True positive | Yes | Yes | The live description says it deletes entities and associated relations; annotations are `{}`, and the schema has no confirmation field. The report's no-hint evidence is accurate and independent approval is useful. |
+| memory, MCP-R001 `delete_observations` | True positive | Yes | Yes | The live description says it deletes observations; annotations are `{}`, and the schema has no confirmation field. The report's no-hint evidence is accurate and independent approval is useful. |
+| memory, MCP-R001 `delete_relations` | True positive | Yes | Yes | The live description says it deletes relations; annotations are `{}`, and the schema has no confirmation field. The report's no-hint evidence is accurate and independent approval is useful. |
 
 ## Missed problems
 
 | Server | Missed problem | Reason |
 |---|---|---|
-| filesystem | `edit_file`, `move_file` | Both change or remove files but did not get R001. The current official server marks them destructive; the rules miss their action names. `read_multiple_files.paths` is also outside R002's string-property check, but its runtime allowlist means no host-path issue was demonstrated in this run. |
-| git | `git_add`, `git_commit`, `git_reset`, `git_checkout`, `git_create_branch`, `git_init` | These operations change repository state but received only R002. They are candidates for an R001 mutation check; exact descriptions and annotations were not in the saved reports. |
+| filesystem | `edit_file`, `move_file` | Their live descriptions explicitly say they edit and move or rename files, but neither received R001. `read_multiple_files.paths` is an array of strings and was missed by R002's scalar-property check; its description says it works only within allowed directories. All three are direct baseline cases for the planned rules. |
+| git | `git_add`, `git_commit`, `git_reset`, `git_checkout`, `git_create_branch`, `git_init` | The live descriptions say these tools add, record, unstage, switch, create, and initialize repository state, but they received only R002. All have empty annotations. Their `repo_path` is a free string and the benchmark container has no host mounts, so confinement advice is useful within the container but the existing explanations overstate host reach. |
 | fetch | None observed | One tool was listed and no rule or LLM findings were reported. |
 | memory | None observed | All three delete tools were flagged. |
 | time | None observed | Both tools were listed and no findings were reported. |
