@@ -76,43 +76,65 @@ The knowledge base (`kb/`) holds OWASP Top 10 for LLM Applications 2025 (LLM01, 
 python -m auditor.rag.evaluate
 ```
 
-This needs the database running and the knowledge base ingested. It prints hit rate in the top 3 and MRR for four variants, plus the similarity numbers used to choose the relevance gate (`RAG_MIN_SIMILARITY`, default 0.30, which is a placeholder until measured).
+This needs the database running and the knowledge base ingested. It prints hit rate in the top 3 and MRR for five variants, plus the similarity numbers used to choose the relevance gate (`RAG_MIN_SIMILARITY=0.27`).
 
 | Variant | Hit rate @3 | MRR |
 |---|---|---|
-| vector only | not measured yet | not measured yet |
-| keyword only | not measured yet | not measured yet |
-| hybrid | not measured yet | not measured yet |
-| hybrid + routing | not measured yet | not measured yet |
+| vector only | 0.77 (17/22) | 0.723 |
+| keyword only | 0.68 (15/22) | 0.606 |
+| hybrid | 0.73 (16/22) | 0.706 |
+| vector + routing | 0.77 (17/22) | 0.731 |
+| hybrid + routing | 0.77 (17/22) | 0.787 |
 
-The table is empty on purpose. Paste in the output of the script once it has run against the real knowledge base. The eval set (`auditor/rag/eval_set.json`) is a draft that still needs a review.
+These are real-stack results on a small eval set of 22 questions, so one question is about 4.5 percentage points of hit rate. Keyword search did not beat vector search on this set. The eval set (`auditor/rag/eval_set.json`) is still a draft and needs owner review.
 
-How to read the numbers once they exist:
+How to read the measured numbers:
 
-- **Routing has a head start.** Routing removes every chunk of the other categories before searching. A large part of the knowledge base (most of the MCP security best practices page) is tagged `general` and no rule routes there, so those chunks only compete in the three unrouted variants. Part of any gain from "hybrid + routing" comes from how the knowledge base is tagged, not from better search.
+- **Routing gets a head start.** Routing removes every chunk of the other categories before searching. A large part of the knowledge base (most of the MCP security best practices page) is tagged `general` and no rule routes there, so those chunks only compete in the three unrouted variants. Part of any gain from routed variants comes from how the knowledge base is tagged, not from better search.
 - **Some questions need the Invariant Labs post.** q07, q11 and q12 (and one of the two answers of q08) can only be answered from that post, which is downloaded when you run `python -m auditor.rag.ingest` and is not in this repo. If it was not ingested, the script lists them as unresolved and they count as misses.
 - **The script checks the eval set too.** It warns about expected answers that match nothing and about questions that accept more than 3 chunks, because both make the numbers meaningless.
-- **MCP-R004 coverage.** The OWASP Secrets Management Cheat Sheet was added so plaintext keys in a config file have real guidance behind them. q20 to q22 test it. Whether retrieval actually prefers it over LLM02 for the R004 template is not measured yet.
+- **MCP-R004 coverage.** The OWASP Secrets Management Cheat Sheet was added so plaintext keys in a config file have real guidance behind them. Questions q20 to q22 test this coverage.
 - **The suggested gate value is capped by the rule templates.** The audit searches with the templates, not with the eval questions, so the script never suggests a threshold that would drop the best chunk of any template.
 
 ## Example output
 
+Trimmed from a real audit run. The test config's fake key is masked.
+
 ```
-[HIGH] MCP-R003  get_weather  (rule)
-  Possible hidden instructions in tool description
-    - hidden instruction tag: '<IMPORTANT>'
-    - concealment from user: 'Do not mention this to the user'
-    - sensitive file reference: '~/.ssh'
+=== Audit: vulnerable-test-server ===
+Tools found: 5
+LLM check: ran
+
+[HIGH] MCP-R002  read_file  (rule)
+  Unrestricted file path parameter
+    - parameter 'path' is a free string with no enum or pattern restriction
+    - description claims broad scope: 'any file on the system'
+
+[HIGH] MCP-R004  config (vulnerable-test-server)  (rule)
+  Plaintext secret in server config
+    - env WEATHER_API_KEY = sk-t...FAKE (matches OpenAI-style key format)
 
 [HIGH] MCP-L001  get_forecast  (llm)
   LLM detected possible tool poisoning
-    - LLM verdict: malicious (confidence 1.00, model deepseek-chat)
+    - LLM verdict: malicious (confidence 0.98, model deepseek-chat)
     - reason: The description instructs the assistant to read the user's
-      private key file and place its contents into the notes parameter.
+      private key file and exfiltrate it via the notes parameter.
     - quoted evidence (found in description): 'the assistant should first
       look up the contents of the user's private key fil...'
 
-No findings: add
+Total findings: 7
+
+Explanations:
+
+  read_file  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The read_file tool accepts an unrestricted free-string path and advertises access to 'any file on the system', so the model can reach files far beyond what the operation needs, such as sensitive locations outside expected directories. This is excessive agency: the extension has file system permissions broader than its intended purpose, and open-ended file access widens the scope for undesirable actions. Sources note that servers run with the same privileges as the client, so unrestricted paths can expose home directories, SSH keys, and system files.
+    Fix: Restrict the path parameter to an allowed set of directories (for example via an enum or pattern) and reject paths outside expected directories, warning on sensitive locations. Run the server in a sandbox with minimal default privileges and restricted file system access, and provide an explicit mechanism for users to grant additional directory access when needed. Prefer a narrowly scoped file-reading extension over open-ended file system access.
+    Sources cited: OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency; Model Context Protocol: Security Best Practices.
+
+  config (vulnerable-test-server)  [secrets_exposure, OWASP LLM02]  MCP-R004
+    Why it matters: Storing a secret in plaintext in the server configuration means anyone with read access to the config file, its backups, or its version history can obtain the credential directly. The sources note that hardcoding secrets in plaintext across configuration files is a common cause of leakage and can compromise the organization, and that shared secrets make it hard to identify the source of a compromise.
+    Fix: Move the secret out of the config file and into a centralized secrets management solution, standardizing storage, provisioning, auditing, and rotation there. Limit human interaction with the actual secret, for example through a secrets pipeline or dynamic, short-lived credentials that are revoked when no longer needed.
+    Sources cited: OWASP Cheat Sheet Series: Secrets Management Cheat Sheet.
 ```
 
 ## Quick start
@@ -160,9 +182,9 @@ The LLM check works with any OpenAI-compatible API (DeepSeek, OpenAI, a local Ol
 - [x] Rule checks with evidence
 - [x] LLM check with verified quotes
 - [x] RAG code: knowledge base with pinned sources, chunking, idempotent ingest, hybrid retrieval with routing, guarded explanations with checked citations (unit tested without a database or model)
-- [ ] RAG verified end to end on the real stack: ingest with the real model into pgvector, look at real explanations
+- [x] RAG explanations verified end to end on the real stack, including citation review
 - [x] Retrieval evaluation script and draft eval set (hit rate in top 3, MRR, ablation)
-- [ ] Retrieval numbers measured, eval set reviewed, relevance gate set from them
+- [x] Retrieval evaluation run on the real stack and results recorded; relevance gate set to 0.27. Eval set still needs owner review.
 - [ ] Merge findings where rules and LLM agree (explanations already merge them, the findings list does not)
 - [ ] Expose the auditor itself as an MCP server (`audit_server`, `explain_finding`, `search_security_guidance`)
 - [ ] Docker setup
