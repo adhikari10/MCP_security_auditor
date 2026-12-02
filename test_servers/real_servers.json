@@ -1,9 +1,9 @@
 {
   "mcpServers": {
     "filesystem": {
-      "command": "sudo",
+      "command": "docker",
       "args": [
-        "docker", "run", "--rm", "-i", "--network=none", "--read-only",
+        "run", "--rm", "-i", "--network=none", "--read-only",
         "--pids-limit=64", "--memory=256m", "--cpus=0.5",
         "--cap-drop=ALL", "--security-opt=no-new-privileges",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
@@ -11,9 +11,9 @@
       ]
     },
     "git": {
-      "command": "sudo",
+      "command": "docker",
       "args": [
-        "docker", "run", "--rm", "-i", "--network=none", "--read-only",
+        "run", "--rm", "-i", "--network=none", "--read-only",
         "--pids-limit=64", "--memory=256m", "--cpus=0.5",
         "--cap-drop=ALL", "--security-opt=no-new-privileges",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
@@ -21,9 +21,9 @@
       ]
     },
     "fetch": {
-      "command": "sudo",
+      "command": "docker",
       "args": [
-        "docker", "run", "--rm", "-i", "--network=none", "--read-only",
+        "run", "--rm", "-i", "--network=none", "--read-only",
         "--pids-limit=64", "--memory=256m", "--cpus=0.5",
         "--cap-drop=ALL", "--security-opt=no-new-privileges",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
@@ -31,9 +31,9 @@
       ]
     },
     "memory": {
-      "command": "sudo",
+      "command": "docker",
       "args": [
-        "docker", "run", "--rm", "-i", "--network=none", "--read-only",
+        "run", "--rm", "-i", "--network=none", "--read-only",
         "--pids-limit=64", "--memory=256m", "--cpus=0.5",
         "--cap-drop=ALL", "--security-opt=no-new-privileges",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
@@ -42,9 +42,9 @@
       ]
     },
     "time": {
-      "command": "sudo",
+      "command": "docker",
       "args": [
-        "docker", "run", "--rm", "-i", "--network=none", "--read-only",
+        "run", "--rm", "-i", "--network=none", "--read-only",
         "--pids-limit=64", "--memory=256m", "--cpus=0.5",
         "--cap-drop=ALL", "--security-opt=no-new-privileges",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
