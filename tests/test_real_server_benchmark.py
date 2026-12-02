@@ -1,4 +1,21 @@
-from benchmarks.real_servers.run import report_failed
+from benchmarks.real_servers.run import raw_tool_metadata, report_failed
+
+
+def test_raw_tool_metadata_contains_name_description_schema_and_annotations():
+    tools = [{
+        "name": "write_file",
+        "description": "Writes a file.",
+        "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}},
+        "annotations": {"readOnlyHint": False, "destructiveHint": True},
+        "other": "not saved",
+    }]
+
+    assert raw_tool_metadata(tools) == [{
+        "name": "write_file",
+        "description": "Writes a file.",
+        "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}},
+        "annotations": {"readOnlyHint": False, "destructiveHint": True},
+    }]
 
 
 def test_runner_treats_connection_failure_as_failed_audit():

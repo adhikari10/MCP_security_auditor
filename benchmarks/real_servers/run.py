@@ -1,11 +1,14 @@
 """Run each isolated public MCP reference server and save its audit report."""
 
+import asyncio
 import json
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from auditor.client import list_target_tools
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "test_servers" / "real_servers.json"
@@ -28,12 +31,45 @@ def report_failed(returncode: int, report_text: str) -> bool:
     )
 
 
+def raw_tool_metadata(tools: list[dict]) -> list[dict]:
+    """Keep the advertised metadata needed to review benchmark labels."""
+    return [
+        {
+            "name": tool["name"],
+            "description": tool["description"],
+            "inputSchema": tool["input_schema"],
+            "annotations": tool["annotations"],
+        }
+        for tool in tools
+    ]
+
+
 def main() -> int:
     servers = json.loads(CONFIG.read_text(encoding="utf-8"))["mcpServers"]
     failures = []
     with tempfile.TemporaryDirectory(prefix="mcp-real-server-benchmark-") as temp_dir:
         temp = Path(temp_dir)
         for name, server in servers.items():
+            tools_path = OUTPUT / f"{name}.tools.json"
+            try:
+                tools = asyncio.run(
+                    list_target_tools(server["command"], server.get("args", []))
+                )
+            except Exception as error:
+                failed_path = OUTPUT / f"{name}.failed.txt"
+                failed_path.write_text(
+                    f"Tool metadata collection failed: {type(error).__name__}: {error}\n",
+                    encoding="utf-8",
+                )
+                print(f"{name}: metadata collection failed; saved {failed_path.name}")
+                failures.append(name)
+                continue
+            tools_path.write_text(
+                json.dumps(raw_tool_metadata(tools), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            print(f"{name}: saved {tools_path.name}")
+
             config = temp / f"{name}.json"
             config.write_text(
                 json.dumps({"mcpServers": {name: server}}, indent=2) + "\n",
