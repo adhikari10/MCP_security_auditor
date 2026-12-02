@@ -29,12 +29,15 @@ change of chunk sizes, which a section name of a merged chunk may not.
 
 import argparse
 import json
+import random
 import sys
 from pathlib import Path
 
 from auditor.rag.retrieve import ROUTING, RetrievedChunk, build_query, count_chunks, retrieve
 
 DEFAULT_EVAL_SET = Path(__file__).resolve().parent / "eval_set.json"
+DEFAULT_SPLIT_SEED = 20261202
+SPLITS = ("dev", "test")
 
 TOP_K = 3
 DEPTH = 10  # how far down the ranking we look when computing MRR
@@ -60,11 +63,37 @@ def load_eval_set(path: Path) -> dict:
                 raise ValueError(f"eval query {q.get('id', '?')} is missing '{key}'")
         if not q["expected"]:
             raise ValueError(f"eval query {q['id']} has no expected answer")
+    seed = data.get("split_seed", DEFAULT_SPLIT_SEED)
+    split_by_id = assign_splits(queries, seed)
+    for q in queries:
+        q.setdefault("split", split_by_id[q["id"]])
+        if q["split"] not in SPLITS:
+            raise ValueError(f"eval query {q['id']} has invalid split '{q['split']}'")
     return {
         "queries": queries,
         "off_topic": data.get("off_topic", []),
         "known_gaps": data.get("known_gaps", []),
+        "split_seed": seed,
     }
+
+
+def assign_splits(queries: list[dict], seed: int = DEFAULT_SPLIT_SEED) -> dict[str, str]:
+    """Assign a stable, approximately 80/20 dev/test split within each category."""
+    rng = random.Random(seed)
+    by_category: dict[str, list[str]] = {}
+    for query in queries:
+        by_category.setdefault(query["category"], []).append(query["id"])
+
+    assignments = {}
+    for ids in by_category.values():
+        ids = sorted(ids)
+        rng.shuffle(ids)
+        n_test = max(1, round(len(ids) * 0.2)) if len(ids) > 1 else 1
+        for query_id in ids[:n_test]:
+            assignments[query_id] = "test"
+        for query_id in ids[n_test:]:
+            assignments[query_id] = "dev"
+    return assignments
 
 
 def _plain(text: str) -> str:
@@ -299,7 +328,19 @@ def main(argv: list[str] | None = None) -> int:
             all_ranks[label] = ranks
             rows.append((label, hit_rate(ranks), mean_reciprocal_rank(ranks)))
 
+        print("All questions (reference)")
         print(format_table(rows, len(queries)))
+        for split in SPLITS:
+            split_queries = [q for q in queries if q["split"] == split]
+            if not split_queries:
+                print(f"\nWARNING: {split} split is empty.")
+                continue
+            split_rows = []
+            print(f"\n{split.title()} split ({len(split_queries)} questions, seed {eval_set['split_seed']})")
+            for label, mode, routed in VARIANTS:
+                ranks = run_variant(conn, embedder, split_queries, mode, routed)
+                split_rows.append((label, hit_rate(ranks), mean_reciprocal_rank(ranks)))
+            print(format_table(split_rows, len(split_queries)))
         print("\nRead with care: routing removes every chunk of the other categories before searching.")
         print("A large part of the knowledge base is tagged 'general' and only competes in the three")
         print("unrouted variants, so part of any gain from routing comes from how the knowledge base")

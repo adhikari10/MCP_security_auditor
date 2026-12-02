@@ -14,6 +14,7 @@ from auditor.rag.evaluate import (
     LOOSE_LIMIT,
     check_expectations,
     VARIANTS,
+    assign_splits,
     first_hit_rank,
     format_table,
     hit_rate,
@@ -140,10 +141,11 @@ def test_no_threshold_when_a_template_is_not_above_off_topic():
 
 def test_shipped_eval_set_is_well_formed():
     data = load_eval_set(DEFAULT_EVAL_SET)
-    assert 15 <= len(data["queries"]) <= 25
+    assert 45 <= len(data["queries"]) <= 55
     assert len({q["id"] for q in data["queries"]}) == len(data["queries"])
     for q in data["queries"]:
         assert q["category"] in ALLOWED_CATEGORIES
+        assert q["split"] in {"dev", "test"}
         for expected in q["expected"]:
             # Identified by source plus a phrase or a section, never by chunk id.
             assert expected.get("source")
@@ -151,11 +153,27 @@ def test_shipped_eval_set_is_well_formed():
             assert "chunk_id" not in expected
     assert len(data["off_topic"]) >= 3
     assert "known_gaps" in data
+    raw = json.loads(DEFAULT_EVAL_SET.read_text(encoding="utf-8"))
+    assert {q["id"]: q["split"] for q in data["queries"]} == assign_splits(
+        raw["queries"], seed=raw["split_seed"]
+    )
     # Every rule the audit can raise needs at least one scored question in its category.
     scored = {q["category"] for q in data["queries"]}
     assert {"excessive_agency", "tool_poisoning", "secrets_exposure"} <= scored
     # The file must say it is a draft for the owner to review.
-    assert "DRAFT" in " ".join(json.loads(DEFAULT_EVAL_SET.read_text(encoding="utf-8"))["note"])
+    assert "DRAFT" in " ".join(raw["note"])
+
+
+def test_split_assignment_is_fixed_and_category_stratified():
+    queries = [
+        {"id": f"q{i:02}", "category": "tool_poisoning" if i < 10 else "secrets_exposure"}
+        for i in range(20)
+    ]
+    first = assign_splits(queries, seed=41)
+    assert first == assign_splits(queries, seed=41)
+    assert first != assign_splits(queries, seed=42)
+    assert {first[q["id"]] for q in queries[:10]} == {"dev", "test"}
+    assert {first[q["id"]] for q in queries[10:]} == {"dev", "test"}
 
 
 def test_broken_eval_set_is_rejected(tmp_path):
@@ -226,6 +244,8 @@ def test_script_runs_end_to_end_with_fakes(monkeypatch, capsys, tmp_path):
     for label, _, _ in VARIANTS:
         assert f"| {label} |" in out
     assert "| hybrid | 0.50 (1/2) | 0.500 |" in out  # chunk 2 is in both lists, so it ranks first
+    assert "Dev split (1 questions" in out
+    assert "Test split (1 questions" in out
     assert "Known gaps" in out and "gap?" in out
     assert "MCP-R004 (secrets_exposure): 0.600, 0.700, 0.500" in out  # printed in ranked order
     # Off-topic reaches 0.7 in this fake, the same as the templates, so no value may be suggested.
