@@ -111,7 +111,10 @@ async def audit(config_path: str, explain: bool = True) -> int:
             # Explanations come last and are optional. Database down, empty
             # knowledge base, no embedding model: the report says so and the
             # findings are untouched.
-            explanation_lines = await explain_safely(explainer, findings) if explain else EXPLAIN_OFF
+            if error:
+                explanation_lines = ["Explanations: skipped (audit incomplete)"]
+            else:
+                explanation_lines = await explain_safely(explainer, findings) if explain else EXPLAIN_OFF
 
             print_report(name, tools, findings, error, llm, explanation_lines)
     finally:

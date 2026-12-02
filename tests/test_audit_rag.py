@@ -157,6 +157,8 @@ async def test_failed_tool_listing_marks_audit_incomplete_and_returns_failure(tm
     assert "AUDIT INCOMPLETE: could not list tools" in out
     assert "No findings:" not in out
     assert "Total findings: 0" in out
+    assert "Explanations: skipped (audit incomplete)" in out
+    assert "The findings above are complete without them." not in out
 
 
 def test_cli_exits_nonzero_when_server_command_cannot_start(tmp_path):
@@ -175,3 +177,4 @@ def test_cli_exits_nonzero_when_server_command_cannot_start(tmp_path):
     assert result.returncode != 0
     assert "AUDIT INCOMPLETE: could not list tools" in result.stdout
     assert "No findings:" not in result.stdout
+    assert "Explanations: skipped (audit incomplete)" in result.stdout
