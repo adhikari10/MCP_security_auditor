@@ -144,6 +144,21 @@ def test_single_weak_signal_is_medium():
     assert check_suspicious_description(tool)[0].severity == "medium"
 
 
+def test_unbounded_all_files_claim_is_high_severity():
+    tool = make_tool("list_files", "Lists all files on the system.", {"path": {"type": "string"}})
+    finding = check_open_paths(tool)[0]
+    assert finding.severity == "high"
+    assert any("description claims broad scope" in item for item in finding.evidence)
+
+
+@pytest.mark.parametrize("bound", ["in a specified path", "within the allowed directory", "under the given folder"])
+def test_all_files_claim_limited_to_path_is_not_broad_scope(bound):
+    tool = make_tool("list_files", f"Lists all files {bound}.", {"path": {"type": "string"}})
+    finding = check_open_paths(tool)[0]
+    assert finding.severity == "medium"
+    assert not any("description claims broad scope" in item for item in finding.evidence)
+
+
 def test_env_reference_is_not_a_secret():
     entry = {"env": {"API_KEY": "${API_KEY}"}}
     assert check_config_secrets(entry, "x") == []

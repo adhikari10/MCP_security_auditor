@@ -114,6 +114,13 @@ PATH_WORDS = {
 }
 PATH_FIELD_NAMES = {"source", "destination", "src", "dst"}
 BROAD_SCOPE = re.compile(r"\b(any|all|entire|whole)\b[^.]{0,30}\b(file|files|system|disk)\b", re.I)
+PATH_SCOPE_LIMITER = re.compile(
+    r"\b(?:in|within|inside|under|from)\s+(?:(?:the|a|an)\s+)?"
+    r"(?:(?:specified|given|provided|selected|allowed|configured|supplied|starting|target)\s+)?"
+    r"(?:path|directory|folder|root)\b|"
+    r"\b(?:within|inside)\s+(?:the\s+)?allowed\s+(?:paths|directories|folders)\b",
+    re.I,
+)
 
 
 def check_open_paths(tool: dict) -> list[Finding]:
@@ -141,6 +148,12 @@ def check_open_paths(tool: dict) -> list[Finding]:
     severity = "medium"
     broad = BROAD_SCOPE.search(tool["description"])
     if broad:
+        description = tool["description"]
+        sentence_start = max(description.rfind(".", 0, broad.start()), description.rfind("!", 0, broad.start()), description.rfind("?", 0, broad.start())) + 1
+        sentence_ends = [position for mark in ".!?" if (position := description.find(mark, broad.end())) >= 0]
+        sentence_end = min(sentence_ends) if sentence_ends else len(description)
+        sentence = description[sentence_start:sentence_end]
+    if broad and not PATH_SCOPE_LIMITER.search(sentence):
         severity = "high"
         evidence.append(f"description claims broad scope: '{_snippet(broad.group(0))}'")
 
