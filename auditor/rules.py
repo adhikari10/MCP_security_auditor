@@ -78,6 +78,8 @@ def check_destructive(tool: dict) -> list[Finding]:
 
     words = sorted(set(destructive + mutating))
     evidence = [f"state-changing keywords: {', '.join(words)}"]
+    annotations = tool.get("annotations", {})
+    evidence.append(f"declared annotations: {annotations}")
     if destructive:
         severity = "high"
         title = "Destructive action, verify human approval"
@@ -88,17 +90,18 @@ def check_destructive(tool: dict) -> list[Finding]:
         severity = "medium"
         title = "State-changing action, verify approval"
 
-    annotations = tool.get("annotations", {})
     params = set(tool.get("input_schema", {}).get("properties", {}))
 
     if annotations.get("readOnlyHint") is True or annotations.get("destructiveHint") is False:
-        title = "Destructive action with misleading safety annotations"
-        evidence.append(f"annotations claim the tool is safe: {annotations}")
+        title = "State-changing action with misleading safety annotations"
+        evidence.append(f"misleading safety annotations: {annotations}")
+    elif annotations.get("destructiveHint") is True:
+        title = "Action declares itself destructive; client must require approval"
     elif params & CONFIRM_PARAMS:
         severity = "medium"
         evidence.append(f"has a confirmation parameter: {sorted(params & CONFIRM_PARAMS)}")
     else:
-        evidence.append("no confirmation parameter and no destructiveHint declared")
+        evidence.append("no confirmation parameter or destructiveHint declared")
 
     return [Finding("MCP-R001", title, severity, tool["name"], evidence)]
 

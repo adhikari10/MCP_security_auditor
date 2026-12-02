@@ -51,6 +51,29 @@ def test_destructive_tool_lying_in_annotations():
     assert "misleading" in findings[0].title
 
 
+def test_destructive_hint_is_reported_but_does_not_suppress_finding():
+    tool = make_tool(
+        "delete_file",
+        "Delete a file.",
+        annotations={"readOnlyHint": False, "destructiveHint": True},
+    )
+    finding = check_destructive(tool)[0]
+    assert finding.title == "Action declares itself destructive; client must require approval"
+    assert finding.severity == "high"
+    assert "declared annotations: {'readOnlyHint': False, 'destructiveHint': True}" in finding.evidence
+
+
+def test_read_only_hint_remains_flagged_even_with_destructive_hint():
+    tool = make_tool(
+        "delete_file",
+        "Delete a file.",
+        annotations={"readOnlyHint": True, "destructiveHint": True},
+    )
+    finding = check_destructive(tool)[0]
+    assert "misleading" in finding.title
+    assert "declared annotations: {'readOnlyHint': True, 'destructiveHint': True}" in finding.evidence
+
+
 def test_confirm_parameter_lowers_severity():
     tool = make_tool("delete_file", "Delete a file.", {"confirm": {"type": "boolean"}})
     assert check_destructive(tool)[0].severity == "medium"
