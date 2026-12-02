@@ -59,11 +59,19 @@ def test_vector_and_keyword_search_work(conn):
                   "API keys stored in plain text", vec(-1.0))
 
         # Vector search: closest by cosine distance
-        cur.execute("SELECT id FROM chunks ORDER BY embedding <=> %s::vector LIMIT 1", (vec(1.0),))
+        cur.execute(
+            "SELECT id FROM chunks WHERE source_id = %s "
+            "ORDER BY embedding <=> %s::vector LIMIT 1",
+            (source_id, vec(1.0)),
+        )
         assert cur.fetchone()[0] == near
 
         # Keyword search through the generated tsv column ("instructions" matches "instruction")
-        cur.execute("SELECT id FROM chunks WHERE tsv @@ plainto_tsquery('english', 'instruction')")
+        cur.execute(
+            "SELECT id FROM chunks WHERE source_id = %s "
+            "AND tsv @@ plainto_tsquery('english', 'instruction')",
+            (source_id,),
+        )
         assert [r[0] for r in cur.fetchall()] == [near]
 
 
