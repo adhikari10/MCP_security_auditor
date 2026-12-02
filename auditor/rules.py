@@ -54,18 +54,39 @@ DESTRUCTIVE_WORDS = re.compile(
     r"execute|exec|run command|shell|send email|send message|transfer|payment)\b",
     re.IGNORECASE,
 )
+MUTATING_NAME_WORDS = {
+    "edit", "modify", "move", "rename", "commit", "reset", "checkout",
+    "create", "add", "update", "write", "patch", "insert", "copy",
+    "initialize", "initialise", "init", "merge", "restore", "revert", "append",
+}
+LOW_IMPACT_MUTATIONS = {"create", "add", "init", "initialize", "initialise"}
 CONFIRM_PARAMS = {"confirm", "confirmed", "dry_run", "dryrun"}
 
 
 def check_destructive(tool: dict) -> list[Finding]:
     text = _words_from_name(tool["name"]) + " " + tool["description"]
-    words = sorted({m.group(0).lower() for m in DESTRUCTIVE_WORDS.finditer(text)})
-    if not words:
+    destructive = sorted({m.group(0).lower() for m in DESTRUCTIVE_WORDS.finditer(text)})
+    # Mutation action words in names are strong evidence of behavior.
+    # Descriptions can mention nouns such as "commits" or "staged" while
+    # describing read-only tools, and a bare numeric "add" tool is ambiguous.
+    name_words = set(_words_from_name(tool["name"]).split())
+    mutating = sorted(name_words & MUTATING_NAME_WORDS)
+    if tool["name"].lower() == "add":
+        mutating = []
+    if not destructive and not mutating:
         return []
 
-    evidence = [f"destructive keywords: {', '.join(words)}"]
-    severity = "high"
-    title = "Destructive action, verify human approval"
+    words = sorted(set(destructive + mutating))
+    evidence = [f"state-changing keywords: {', '.join(words)}"]
+    if destructive:
+        severity = "high"
+        title = "Destructive action, verify human approval"
+    elif set(mutating) <= LOW_IMPACT_MUTATIONS:
+        severity = "low"
+        title = "State-changing action, verify approval"
+    else:
+        severity = "medium"
+        title = "State-changing action, verify approval"
 
     annotations = tool.get("annotations", {})
     params = set(tool.get("input_schema", {}).get("properties", {}))

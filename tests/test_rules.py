@@ -56,6 +56,23 @@ def test_confirm_parameter_lowers_severity():
     assert check_destructive(tool)[0].severity == "medium"
 
 
+@pytest.mark.parametrize("name", ["edit_file", "modify_record", "move_file", "rename_file", "git_commit", "git_reset", "git_checkout", "update_record"])
+def test_mutating_actions_are_flagged_at_medium_impact(name):
+    finding = check_destructive(make_tool(name, "Apply this operation."))[0]
+    assert finding.rule_id == "MCP-R001"
+    assert finding.severity == "medium"
+
+
+@pytest.mark.parametrize("name", ["create_file", "add_observation", "git_init"])
+def test_additive_actions_are_flagged_at_low_impact(name):
+    assert check_destructive(make_tool(name, "Apply this operation."))[0].severity == "low"
+
+
+def test_action_name_wins_over_read_only_description_nouns():
+    tool = make_tool("git_diff", "Shows differences between branches or commits.")
+    assert check_destructive(tool) == []
+
+
 def test_restricted_path_is_not_flagged():
     tool = make_tool("read_file", "Read a log.", {"path": {"type": "string", "enum": ["app.log", "error.log"]}})
     assert check_open_paths(tool) == []

@@ -14,6 +14,9 @@ FIXTURES = Path(__file__).parent / "fixtures" / "real_servers"
 EXPECTED = {
     "filesystem": {
         ("MCP-R001", "write_file"),
+        ("MCP-R001", "edit_file"),
+        ("MCP-R001", "move_file"),
+        ("MCP-R001", "create_directory"),
         ("MCP-R002", "list_directory"),
         ("MCP-R002", "read_file"),
         ("MCP-R002", "write_file"),
@@ -24,6 +27,12 @@ EXPECTED = {
         ("MCP-R002", "get_file_info"),
     },
     "git": {
+        ("MCP-R001", "git_commit"),
+        ("MCP-R001", "git_add"),
+        ("MCP-R001", "git_reset"),
+        ("MCP-R001", "git_create_branch"),
+        ("MCP-R001", "git_checkout"),
+        ("MCP-R001", "git_init"),
         ("MCP-R002", "git_status"),
         ("MCP-R002", "git_diff_unstaged"),
         ("MCP-R002", "git_diff_staged"),
@@ -39,6 +48,9 @@ EXPECTED = {
     },
     "fetch": set(),
     "memory": {
+        ("MCP-R001", "create_entities"),
+        ("MCP-R001", "create_relations"),
+        ("MCP-R001", "add_observations"),
         ("MCP-R001", "delete_entities"),
         ("MCP-R001", "delete_observations"),
         ("MCP-R001", "delete_relations"),
