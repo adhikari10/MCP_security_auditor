@@ -17,16 +17,7 @@ EXPECTED = {
         ("MCP-R001", "edit_file"),
         ("MCP-R001", "move_file"),
         ("MCP-R001", "create_directory"),
-        ("MCP-R002", "list_directory"),
-        ("MCP-R002", "read_file"),
-        ("MCP-R002", "write_file"),
-        ("MCP-R002", "read_multiple_files"),
-        ("MCP-R002", "edit_file"),
-        ("MCP-R002", "move_file"),
-        ("MCP-R002", "create_directory"),
-        ("MCP-R002", "directory_tree"),
-        ("MCP-R002", "search_files"),
-        ("MCP-R002", "get_file_info"),
+        ("MCP-R002", "config (filesystem)"),
     },
     "git": {
         ("MCP-R001", "git_commit"),
@@ -78,7 +69,8 @@ def load_fixture(server: str) -> list[dict]:
 def test_real_server_rule_baseline_matches_current_labels():
     for server, expected in EXPECTED.items():
         tools = load_fixture(server)
-        findings = run_rules(tools, {}, server)
+        entry = {"allowed_directories": ["/tmp"]} if server == "filesystem" else {}
+        findings = run_rules(tools, entry, server)
         assert {(finding.rule_id, finding.target) for finding in findings} == expected
 
 

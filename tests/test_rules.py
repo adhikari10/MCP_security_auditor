@@ -157,6 +157,26 @@ def test_secret_is_masked_in_evidence():
     assert "sk-t...FAKE" in evidence
 
 
+def test_allowed_directories_group_path_findings_without_suppressing_them():
+    tools = [
+        make_tool("read_file", "Read a file.", {"path": {"type": "string"}}),
+        make_tool("move_file", "Move a file.", {"source": {"type": "string"}}),
+    ]
+    findings = run_rules(tools, {"allowed_directories": ["/safe", "/tmp"]}, "filesystem")
+    grouped = [finding for finding in findings if finding.rule_id == "MCP-R002"]
+    assert len(grouped) == 1
+    assert grouped[0].target == "config (filesystem)"
+    assert grouped[0].severity == "medium"
+    assert "/safe, /tmp" in grouped[0].evidence[0]
+    assert "2 tool(s)" in grouped[0].evidence[1]
+    assert "depends on the server enforcing" in grouped[0].evidence[2]
+
+
+def test_allowed_directories_do_not_create_empty_path_finding():
+    findings = run_rules([make_tool("add", "Add two numbers.")], {"allowed_directories": ["/tmp"]}, "x")
+    assert not any(finding.rule_id == "MCP-R002" for finding in findings)
+
+
 # ---------- integration test ----------
 
 EXPECTED = {

@@ -2,6 +2,7 @@
   "mcpServers": {
     "filesystem": {
       "command": "docker",
+      "allowed_directories": ["/tmp"],
       "args": [
         "run", "--rm", "-i", "--network=none", "--read-only",
         "--pids-limit=64", "--memory=256m", "--cpus=0.5",

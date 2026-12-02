@@ -220,5 +220,24 @@ def run_rules(tools: list[dict], server_entry: dict, server_name: str) -> list[F
     for tool in tools:
         for rule in TOOL_RULES:
             findings.extend(rule(tool))
+
+    allowed_directories = server_entry.get("allowed_directories", [])
+    if allowed_directories:
+        path_findings = [f for f in findings if f.rule_id == "MCP-R002"]
+        if path_findings:
+            findings = [f for f in findings if f.rule_id != "MCP-R002"]
+            directories = ", ".join(str(path) for path in allowed_directories)
+            findings.append(Finding(
+                "MCP-R002",
+                "Configured path scope depends on server enforcement",
+                "medium",
+                f"config ({server_name})",
+                [
+                    f"configured allowed directories: {directories}",
+                    f"{len(path_findings)} tool(s) expose unrestricted path fields",
+                    "Protection depends on the server enforcing these boundaries; the auditor cannot verify runtime enforcement.",
+                ],
+            ))
+
     findings.extend(check_config_secrets(server_entry, server_name))
     return findings
