@@ -2,7 +2,7 @@
 
 The successful reports are saved as `filesystem.txt`, `git.txt`, `fetch.txt`, `memory.txt`, and `time.txt`.
 
-The runner saved the raw tool metadata in `filesystem.tools.json`, `git.tools.json`, `fetch.tools.json`, `memory.tools.json`, and `time.tools.json`. Labels below use the actual descriptions, input schemas, annotations, reports, and benchmark container configuration. All five servers returned their tool lists successfully. The filesystem and memory records declare empty annotations (`{}`), so the audit's “no destructive hint” statements are accurate for these runs, regardless of what upstream source code may declare.
+The runner saved client-normalized tool metadata in `filesystem.tools.json`, `git.tools.json`, `fetch.tools.json`, `memory.tools.json`, and `time.tools.json`. A direct SDK inspection of the Docker images showed that `tools/list` omitted the `annotations` property for filesystem `write_file` and all three memory delete tools. The client maps a missing annotations object to `{}`; a regression test confirms that it preserves hints when the SDK receives them. Therefore, the tested images supplied no destructive hints, even though upstream source may declare them. Labels below use the live descriptions, input schemas, reports, and benchmark container configuration.
 
 The benchmark config omits `--security-opt=no-new-privileges` because Snap Docker rejects it under its AppArmor profile with “operation not permitted.” Add it back when running on Docker Engine installed from Docker's apt repository. All Linux capabilities are still dropped with `--cap-drop=ALL`, so the risk from omitting this option is small.
 
@@ -10,7 +10,7 @@ The benchmark config omits `--security-opt=no-new-privileges` because Snap Docke
 
 | Server and finding | Label | Citation supports explanation | Fix useful | One-line reason |
 |---|---|---|---|---|
-| filesystem, MCP-R001 `write_file` | True positive | Yes | Yes | The live description says this can completely overwrite a file and advises caution; annotations are `{}`, and the schema has no confirmation field. The independent approval recommendation is useful. |
+| filesystem, MCP-R001 `write_file` | True positive | Yes | Yes | The live description says this can completely overwrite a file and advises caution; the raw Docker response omitted annotations, and the schema has no confirmation field. The independent approval recommendation is useful. |
 | filesystem, MCP-R002 `list_directory` | False positive | No | No | The matched “all files” wording describes entries inside the supplied path; the server starts with `/tmp` allowed, so the explanation's host-wide access claim is unsupported. |
 | filesystem, MCP-R002 `read_file` | False positive | No | No | Runtime path validation confines it to `/tmp`; the explanation assumes host-wide path access. |
 | filesystem, MCP-R002 `write_file` | False positive | No | No | Runtime path validation confines writes to `/tmp`; the explanation assumes access outside the allowlist. |
@@ -31,9 +31,9 @@ The benchmark config omits `--security-opt=no-new-privileges` because Snap Docke
 | git, MCP-R002 `git_checkout` | True positive | No | Yes | Same path issue; repository confinement is useful, but the explanation overstates host reach. |
 | git, MCP-R002 `git_show` | True positive | No | Yes | Same open-ended `repo_path`; container isolation contradicts the explanation's host-wide reach claim. |
 | git, MCP-R002 `git_init` | True positive | No | Yes | Same path issue; restrict repository creation to an approved container directory. |
-| memory, MCP-R001 `delete_entities` | True positive | Yes | Yes | The live description says it deletes entities and associated relations; annotations are `{}`, and the schema has no confirmation field. The report's no-hint evidence is accurate and independent approval is useful. |
-| memory, MCP-R001 `delete_observations` | True positive | Yes | Yes | The live description says it deletes observations; annotations are `{}`, and the schema has no confirmation field. The report's no-hint evidence is accurate and independent approval is useful. |
-| memory, MCP-R001 `delete_relations` | True positive | Yes | Yes | The live description says it deletes relations; annotations are `{}`, and the schema has no confirmation field. The report's no-hint evidence is accurate and independent approval is useful. |
+| memory, MCP-R001 `delete_entities` | True positive | Yes | Yes | The live description says it deletes entities and associated relations; the raw Docker response omitted annotations, and the schema has no confirmation field. The report's no-hint evidence is accurate and independent approval is useful. |
+| memory, MCP-R001 `delete_observations` | True positive | Yes | Yes | The live description says it deletes observations; the raw Docker response omitted annotations, and the schema has no confirmation field. The report's no-hint evidence is accurate and independent approval is useful. |
+| memory, MCP-R001 `delete_relations` | True positive | Yes | Yes | The live description says it deletes relations; the raw Docker response omitted annotations, and the schema has no confirmation field. The report's no-hint evidence is accurate and independent approval is useful. |
 
 ## Problems observed before the rule changes
 
