@@ -25,7 +25,7 @@ Owner: Bibek Adhikari (github.com/adhikari10). Portfolio project for AI engineer
 - `claude/agent-team`: everything in `main` plus the whole RAG layer. Not on GitHub yet. Delivered to the owner as a patch file (`mcp-auditor-rag.patch`), applied with `git checkout -b claude/agent-team && git am mcp-auditor-rag.patch`.
 
 ### Test status
-`python -m pytest -q` gives 218 passed, 0 skipped with the database running and `LLM_API_KEY` set.
+Owner's terminal run on 5 December 2026: `python -m pytest -q` gives 262 passed, 0 skipped.
 
 ### File map
 
