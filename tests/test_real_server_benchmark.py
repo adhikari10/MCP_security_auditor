@@ -2,6 +2,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from benchmarks.real_servers.inspect_annotations import raw_tool_record
 from benchmarks.real_servers.run import raw_tool_metadata, report_failed
 
 
@@ -13,7 +14,6 @@ def test_raw_tool_metadata_contains_name_description_schema_and_annotations():
         "annotations": {"readOnlyHint": False, "destructiveHint": True},
         "other": "not saved",
     }]
-
     assert raw_tool_metadata(tools) == [{
         "name": "write_file",
         "description": "Writes a file.",
@@ -21,6 +21,22 @@ def test_raw_tool_metadata_contains_name_description_schema_and_annotations():
         "annotations": {"readOnlyHint": False, "destructiveHint": True},
     }]
 
+
+def test_direct_sdk_record_preserves_present_annotations():
+    class FakeSdkTool:
+        def model_dump(self, **kwargs):
+            assert kwargs == {"mode": "json", "by_alias": True, "exclude_unset": True}
+            return {
+                "name": "write_file",
+                "inputSchema": {},
+                "annotations": {"destructiveHint": True},
+            }
+
+    assert raw_tool_record(FakeSdkTool()) == {
+        "name": "write_file",
+        "inputSchema": {},
+        "annotations": {"destructiveHint": True},
+    }
 
 def test_runner_treats_connection_failure_as_failed_audit():
     report = "Could not list tools (MCPError: Connection closed). No findings: none"
