@@ -62,19 +62,19 @@ These are deterministic rule results from the captured metadata fixtures. They d
 | Server | Current findings | R001 findings | R002 findings | False positives identified | Missed problems from the table above |
 |---|---:|---:|---:|---:|---:|
 | filesystem | 5 | 4 | 1 grouped residual | 0 | 0 |
-| git | 18 | 6 | 12 | 0 | 0 |
+| git | 7 | 6 | 1 grouped finding | 0 | 0 |
 | fetch | 0 | 0 | 0 | 0 | 0 |
 | memory | 6 | 6 | 0 | 0 | 0 |
 | time | 0 | 0 | 0 | 0 | 0 |
 
-Filesystem's grouped R002 result is retained as a residual because enforcement of `/tmp` cannot be verified from tool metadata. It names the configured directory and says protection depends on the server enforcing it. The original eight filesystem R002 findings are therefore consolidated, not suppressed. `create_directory`, the three memory create/add tools, and the six git mutations are newly flagged because they change state; none was judged a false positive in the fixture review.
+R002 is grouped per server. The filesystem group lists ten affected tools and their parameters, names `/tmp`, and says enforcement cannot be verified. The Git group lists twelve affected tools and their parameters and has medium severity. `create_directory`, the three memory create/add tools, and the six Git mutations are newly flagged because they change state; none was judged a false positive in the fixture review.
 
 ## Rule changes implemented
 
 1. R001 recognizes mutating action names and assigns high severity to destructive actions, medium to other mutations, and low to create/add/init actions.
 2. R001 records actual annotation values. `destructiveHint: true` changes the wording to “Action declares itself destructive; client must require approval” and never suppresses a finding. Misleading `readOnlyHint: true` and `destructiveHint: false` remain findings.
 3. R002 recognizes source/destination fields and arrays of path strings.
-4. R002 groups free path fields into one per-server finding when `allowed_directories` is configured. The finding names those directories and says enforcement cannot be verified, so it remains visible.
+4. R002 groups free path fields into one per-server finding, lists affected tools and parameters, and uses the highest severity among them. When `allowed_directories` is configured, the finding names them and says enforcement cannot be verified.
 5. R002 raises severity for broad-scope phrases only when the matching sentence does not limit the phrase to a path or directory.
 
 Each change has its own commit and was followed by the focused rule and fixture test suite.
