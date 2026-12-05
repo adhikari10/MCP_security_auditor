@@ -21,6 +21,7 @@ class Finding:
     target: str  # tool name, or "config (<server>)"
     evidence: list[str] = field(default_factory=list)
     source: str = "rule"  # later the LLM check will use "llm"
+    affected_tools: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -265,6 +266,7 @@ def run_rules(tools: list[dict], server_entry: dict, server_name: str) -> list[F
             severity,
             f"config ({server_name})",
             evidence,
+            affected_tools=[finding.target for finding in path_findings],
         ))
 
     findings.extend(check_config_secrets(server_entry, server_name))

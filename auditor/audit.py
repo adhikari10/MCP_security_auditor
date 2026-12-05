@@ -52,6 +52,7 @@ def print_report(server_name, tools, findings, error, llm: LLMResult, explanatio
             print(f"    - {line}")
 
     flagged = {f.target for f in findings}
+    flagged.update(tool for finding in findings for tool in finding.affected_tools)
     clean = [t["name"] for t in tools if t["name"] not in flagged]
     if error:
         print("\nAUDIT INCOMPLETE: could not list tools")

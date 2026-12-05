@@ -15,6 +15,7 @@ from auditor import audit as audit_module
 from auditor.llm_check import LLMResult
 from auditor.rag import explain as ex
 from auditor.rag.explain import Explainer
+from auditor.rules import run_rules
 from tests.rag_fakes import FakeLLM, chunk
 
 TOOLS = [
@@ -51,6 +52,21 @@ def _fail(*args, **kwargs):
 
 def _findings_part(output: str) -> str:
     return output.split("Explanations:")[0]
+
+
+def test_grouped_path_tools_are_not_printed_as_clean(capsys):
+    tools = [
+        {"name": "read_file", "description": "Read a file.", "input_schema": {"properties": {"path": {"type": "string"}}}, "annotations": {}},
+        {"name": "move_file", "description": "Move a file.", "input_schema": {"properties": {"source": {"type": "string"}}}, "annotations": {}},
+        {"name": "add", "description": "Add numbers.", "input_schema": {}, "annotations": {}},
+    ]
+    findings = run_rules(tools, {}, "srv")
+    audit_module.print_report("srv", tools, findings, None, LLMResult(skipped="test"))
+
+    output = capsys.readouterr().out
+    assert "No findings: add" in output
+    assert "No findings: read_file" not in output
+    assert "No findings: move_file" not in output
 
 
 @pytest.mark.anyio
