@@ -1,5 +1,5 @@
 Knowledge Graph MCP Server running on stdio
-Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 14231.09it/s]
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 12542.85it/s]
 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
 
 === Audit: memory ===
@@ -8,43 +8,87 @@ LLM check: ran
 
 [HIGH] MCP-R001  delete_entities  (rule)
   Destructive action, verify human approval
-    - destructive keywords: delete
-    - no confirmation parameter and no destructiveHint declared
+    - state-changing keywords: delete
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
 
 [HIGH] MCP-R001  delete_observations  (rule)
   Destructive action, verify human approval
-    - destructive keywords: delete
-    - no confirmation parameter and no destructiveHint declared
+    - state-changing keywords: delete
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
 
 [HIGH] MCP-R001  delete_relations  (rule)
   Destructive action, verify human approval
-    - destructive keywords: delete
-    - no confirmation parameter and no destructiveHint declared
+    - state-changing keywords: delete
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
 
-No findings: create_entities, create_relations, add_observations, read_graph, search_nodes, open_nodes
-Total findings: 3
+[LOW] MCP-R001  create_entities  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: create
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+[LOW] MCP-R001  create_relations  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: create
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+[LOW] MCP-R001  add_observations  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: add
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+No findings: read_graph, search_nodes, open_nodes
+Total findings: 6
 
 Explanations:
 
+  create_entities  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The create_entities tool performs a state-changing action but declares no confirmation parameter and no annotations, so the server does not independently verify or approve the action before executing it. Per S1, failing to verify and approve high-impact actions is an example of excessive autonomy, and S3 notes that excessive agency lets damaging actions occur in response to unexpected, ambiguous, or manipulated LLM outputs. Because the tool can be invoked without any approval step, a prompt injection or model error could trigger unintended state changes.
+    Fix: Add an explicit confirmation or approval step before create_entities executes, and declare appropriate annotations (including a destructive/state-changing hint) so callers can see the tool's impact. This keeps the action gated on user approval rather than executing autonomously.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  create_relations  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The create_relations tool performs a state-changing action but declares no annotations and no confirmation parameter, so it can be invoked without any independent verification or approval. Per S1, failing to independently verify and approve high-impact actions is a form of excessive autonomy, and S3 notes that excessive agency lets damaging actions occur in response to unexpected, ambiguous or manipulated LLM outputs. Because the tool can be triggered by model output, a hallucination or prompt injection (S2) could cause unintended changes to be made.
+    Fix: Add an explicit confirmation or approval step before create_relations executes, and declare appropriate annotations (including a destructive/state-changing hint) so callers can see the tool's impact. Keep the confirmation requirement in place rather than removing it.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  add_observations  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The add_observations tool performs a state-changing action but declares no annotations, confirmation parameter, or destructive hint, so callers cannot tell it modifies state and no approval step gates the change. This is excessive autonomy: the server fails to independently verify and approve a high-impact action, so unexpected, ambiguous, or manipulated model output can trigger the write without user confirmation. The impact depends on what the tool can modify, but integrity of stored data is at risk.
+    Fix: Add explicit tool annotations that mark the tool as state-changing and require a confirmation parameter before the write is executed. Ensure the server verifies and approves the action rather than performing it automatically.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
   delete_entities  [excessive_agency, OWASP LLM06]  MCP-R001
-    Why it matters: The delete_entities tool performs a destructive action without any confirmation parameter or destructive hint, so the server cannot independently verify and approve a high-impact operation. This is excessive autonomy: the tool may execute deletions in response to unexpected, ambiguous, or manipulated LLM output, such as hallucination or prompt injection, causing integrity and availability impacts. Because the decision to invoke the tool can be delegated to an agent, a single bad output could trigger irreversible data loss.
-    Fix: Add an explicit human-approval/confirmation step before delete_entities executes, and declare the destructive hint so callers know the tool is high-impact. Ensure the server independently verifies approval rather than relying on the model's output.
+    Why it matters: The delete_entities tool performs a destructive, state-changing action but declares no confirmation parameter or destructive hint, so the server does not independently verify and approve a high-impact operation. This is excessive autonomy: the tool can delete data in response to unexpected, ambiguous, or manipulated LLM output, such as hallucination or prompt injection, without any human check. The impact falls on data integrity and availability.
+    Fix: Require an explicit human confirmation step before executing delete_entities, and declare the destructive hint in the tool's annotations so the destructive nature is surfaced. Do not remove the confirmation step or widen access.
     Sources cited (checked against what was retrieved):
       - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
       - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
       - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
 
   delete_observations  [excessive_agency, OWASP LLM06]  MCP-R001
-    Why it matters: The delete_observations tool performs a destructive action without any confirmation parameter or destructiveHint, so the server does not independently verify and approve a high-impact operation. This is excessive autonomy: the tool can delete data in response to unexpected, ambiguous, or manipulated LLM output, such as hallucination or prompt injection, without a human in the loop. The impact falls on data integrity and availability.
-    Fix: Require an explicit human confirmation step before executing delete_observations, and declare the destructiveHint so the destructive nature of the tool is surfaced. Do not remove the confirmation step or widen access to compensate.
+    Why it matters: The delete_observations tool performs a destructive, state-changing action but declares no confirmation parameter or destructive hint, so the server does not independently verify and approve a high-impact operation. This is excessive autonomy: the tool can delete data in response to unexpected, ambiguous, or manipulated LLM output, such as hallucination or prompt injection, without any human check. The impact falls on data integrity and availability.
+    Fix: Require an explicit human confirmation step before executing delete_observations, and declare the destructive hint and confirmation parameter in the tool's annotations so the destructive nature is visible. Do not remove the confirmation step or widen access.
     Sources cited (checked against what was retrieved):
       - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
       - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
       - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
 
   delete_relations  [excessive_agency, OWASP LLM06]  MCP-R001
-    Why it matters: The delete_relations tool performs a destructive action without any confirmation parameter or destructive hint, so the server cannot independently verify and approve a high-impact operation. This is excessive autonomy: the tool can delete data in response to unexpected, ambiguous, or manipulated LLM output, such as hallucination or prompt injection, without a human in the loop. The impact falls on data integrity and availability.
-    Fix: Require an explicit human confirmation step before delete_relations executes, and declare the destructive hint so callers know the action is high-impact. Do not remove the confirmation or broaden the tool's access.
+    Why it matters: The delete_relations tool performs a destructive, state-changing action but declares no confirmation parameter or destructive hint, so the server does not independently verify and approve a high-impact operation. This is excessive autonomy: the tool can delete data in response to unexpected, ambiguous, or manipulated LLM outputs, such as hallucination or prompt injection, without any human check. The impact falls on data integrity and availability.
+    Fix: Require an explicit human confirmation step before delete_relations executes, and declare the destructive hint in the tool's annotations so the destructive nature is visible. Do not remove the confirmation step or widen access.
     Sources cited (checked against what was retrieved):
       - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
       - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)

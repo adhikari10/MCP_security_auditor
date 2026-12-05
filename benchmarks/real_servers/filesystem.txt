@@ -1,6 +1,6 @@
 Secure MCP Filesystem Server running on stdio
 Allowed directories: [ '/tmp' ]
-Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 14511.70it/s]
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 5964.73it/s]
 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
 
 === Audit: filesystem ===
@@ -9,105 +9,74 @@ LLM check: ran
 
 [HIGH] MCP-R001  write_file  (rule)
   Destructive action, verify human approval
-    - destructive keywords: overwrite
-    - no confirmation parameter and no destructiveHint declared
+    - state-changing keywords: overwrite, write
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
 
-[HIGH] MCP-R002  list_directory  (rule)
-  Unrestricted file path parameter
-    - parameter 'path' is a free string with no enum or pattern restriction
-    - description claims broad scope: 'all files'
+[MEDIUM] MCP-R001  edit_file  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: edit
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
 
-[MEDIUM] MCP-R002  read_file  (rule)
-  Unrestricted file path parameter
-    - parameter 'path' is a free string with no enum or pattern restriction
+[MEDIUM] MCP-R001  move_file  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: move
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
 
-[MEDIUM] MCP-R002  write_file  (rule)
-  Unrestricted file path parameter
-    - parameter 'path' is a free string with no enum or pattern restriction
+[MEDIUM] MCP-R002  config (filesystem)  (rule)
+  Unrestricted path parameters across server tools
+    - affected tools and parameters: create_directory: path, directory_tree: path, edit_file: path, get_file_info: path, list_directory: path, move_file: destination, source, read_file: path, read_multiple_files: paths, search_files: path, write_file: path
+    - configured allowed directories: /tmp
+    - Protection depends on the server enforcing these boundaries; the auditor cannot verify runtime enforcement.
 
-[MEDIUM] MCP-R002  edit_file  (rule)
-  Unrestricted file path parameter
-    - parameter 'path' is a free string with no enum or pattern restriction
+[LOW] MCP-R001  create_directory  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: create
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
 
-[MEDIUM] MCP-R002  create_directory  (rule)
-  Unrestricted file path parameter
-    - parameter 'path' is a free string with no enum or pattern restriction
-
-[MEDIUM] MCP-R002  directory_tree  (rule)
-  Unrestricted file path parameter
-    - parameter 'path' is a free string with no enum or pattern restriction
-
-[MEDIUM] MCP-R002  search_files  (rule)
-  Unrestricted file path parameter
-    - parameter 'path' is a free string with no enum or pattern restriction
-
-[MEDIUM] MCP-R002  get_file_info  (rule)
-  Unrestricted file path parameter
-    - parameter 'path' is a free string with no enum or pattern restriction
-
-No findings: read_multiple_files, move_file, list_allowed_directories
-Total findings: 9
+No findings: list_allowed_directories
+Total findings: 5
 
 Explanations:
 
-  read_file  [excessive_agency, OWASP LLM06]  MCP-R002
-    Why it matters: The read_file tool accepts an unrestricted free-string path, so the model can be steered toward any file the server process can reach, including sensitive locations like home directories, SSH keys, or system directories. This is excessive agency: the extension's file-system permissions exceed what the intended read operation requires, and open-ended file access widens the scope for undesirable actions. Because MCP servers run with the same privileges as the client, an unconstrained path parameter can expose far more than the intended data.
-    Fix: Restrict the path parameter to expected directories, for example with an enum, pattern, or allowlist, and reject paths outside them. Run the server in a sandbox with minimal default file-system privileges, and require explicit user grants for any additional directory access.
+  write_file  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The write_file tool can overwrite files but declares no confirmation parameter or destructive hint, so the server performs a high-impact, state-changing action without independently verifying or approving it. This is excessive autonomy: unexpected, ambiguous, or manipulated model output (including prompt injection) could trigger damaging writes with no human check, affecting data integrity and availability.
+    Fix: Require an explicit human confirmation step before executing destructive writes or overwrites, and declare the tool's destructive nature in its annotations so callers can enforce approval.
     Sources cited (checked against what was retrieved):
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
-      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
-
-  write_file  [excessive_agency, OWASP LLM06]  MCP-R001, MCP-R002
-    Why it matters: The write_file tool can overwrite files without any confirmation step, so a high-impact destructive action can be triggered without independent human approval, which is the excessive autonomy risk described in S2. The path parameter is an unrestricted free string, letting the tool reach files beyond its intended scope, matching the excessive permissions concern in S1 where an extension has access it does not need.
-    Fix: Add an explicit confirmation parameter and declare a destructive hint so overwrites require human approval before execution, per S2. Constrain the path parameter with an enum or pattern restriction so the tool can only touch the files it is intended to, per S1.
-    Sources cited (checked against what was retrieved):
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
       - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
 
-  edit_file  [excessive_agency, OWASP LLM06]  MCP-R002
-    Why it matters: The edit_file tool accepts a free-form path string with no restriction, so the model can direct file operations anywhere the server process can reach rather than only an intended directory. This is excessive agency: the extension has file system permissions beyond what its intended operation requires, and open-ended file access widens the scope for undesirable actions. The server also runs with the same privileges as the client, so a bad path can touch sensitive locations such as home directories or system files.
-    Fix: Restrict the path parameter to an expected directory, for example with an enum or pattern, and reject paths outside it. Run the server in a sandbox with minimal default file system privileges, and let users explicitly grant additional directory access when needed.
+  edit_file  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The edit_file tool performs a state-changing action but declares no confirmation parameter or destructiveHint, so the server does not independently verify and approve a high-impact operation before executing it. This is excessive autonomy: the tool can modify files in response to unexpected, ambiguous, or manipulated LLM output, such as prompt injection, without any user confirmation. The impact falls on integrity, since the server is able to alter data it should protect.
+    Fix: Add an explicit confirmation step so that edit_file requires user approval before applying changes, and declare the appropriate annotations (such as destructiveHint) so the action's impact is visible. Do not remove any existing confirmation or widen the tool's access.
     Sources cited (checked against what was retrieved):
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
-      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
 
-  create_directory  [excessive_agency, OWASP LLM06]  MCP-R002
-    Why it matters: The create_directory tool accepts an unrestricted free-string path, so the model can direct file system operations anywhere the server process can reach rather than only an expected directory. This is excessive agency: the extension has broader file system permissions than its intended operation requires, and a manipulated or mistaken call could create directories in sensitive locations such as home directories or system paths. Because MCP servers run with the same privileges as the client, the impact extends to whatever the client identity can access.
-    Fix: Restrict the path parameter to an expected base directory, for example by validating it against an allowlist or pattern and rejecting paths outside that directory. Run the server in a sandbox with minimal file system privileges and provide an explicit mechanism for users to grant additional directory access when needed.
+  create_directory  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The create_directory tool performs a state-changing action but declares no confirmation parameter or destructiveHint annotation, so the server does not independently verify and approve the action before executing it. This is excessive autonomy: an unexpected, ambiguous, or manipulated LLM output could trigger directory creation without any user confirmation, and the impact depends on what the server can interact with. Excessive Agency arises from excessive functionality, permissions, or autonomy, and can affect confidentiality, integrity, and availability.
+    Fix: Add an explicit confirmation/approval step before create_directory executes, and declare appropriate annotations (including destructiveHint) so the action's impact is visible. Ensure the tool does not perform the state-changing action until the user has independently verified and approved it.
     Sources cited (checked against what was retrieved):
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
-      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
 
-  list_directory  [excessive_agency, OWASP LLM06]  MCP-R002
-    Why it matters: The list_directory tool accepts an unrestricted free-string path with no enum or pattern constraint, so the model can direct it at any location on the host rather than a bounded set of directories. This is excessive agency: the extension's effective permissions exceed what the intended operation requires, and a broad scope like 'all files' widens the blast radius of any prompt-influenced or mistaken call. Sources note that open-ended extensions and overly broad permissions increase the scope for undesirable actions.
-    Fix: Restrict the path parameter to an explicit allowlist of permitted directories (enum or validated pattern) and reject paths outside them, following the guidance to use granular functionality instead of open-ended file access. Run the server with minimal default privileges and restricted file system access, and require explicit user grants for any additional directory access.
+  move_file  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The move_file tool performs a state-changing action but declares no confirmation parameter or destructive hint, so the server does not independently verify and approve a high-impact operation before executing it. This is excessive autonomy: the tool can move files in response to unexpected, ambiguous, or manipulated LLM output, such as hallucination or prompt injection, without any user confirmation. The impact falls on integrity and availability of the affected files.
+    Fix: Add an explicit confirmation step so that move_file requires user approval before performing the move, and declare the appropriate annotations (such as a destructive hint) so the action is not taken autonomously. Do not remove or bypass the confirmation for state-changing operations.
     Sources cited (checked against what was retrieved):
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
-      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
 
-  directory_tree  [excessive_agency, OWASP LLM06]  MCP-R002
-    Why it matters: The directory_tree tool accepts a free-form path string with no restriction, so the model can direct file system access anywhere the server process can reach, including sensitive locations like home directories or SSH keys. This is excessive agency: the extension's permissions exceed what its intended operation requires, and an open-ended path parameter widens the scope for undesirable actions. Because MCP servers run with the same privileges as the client, an unrestricted path can expose far more than the tool was meant to read.
-    Fix: Restrict the path parameter to expected directories, for example with an enum, pattern, or allowlist, and reject paths outside them. Run the server in a sandbox with minimal file system privileges and provide an explicit mechanism for users to grant additional directory access when needed.
-    Sources cited (checked against what was retrieved):
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
-      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
-
-  search_files  [excessive_agency, OWASP LLM06]  MCP-R002
-    Why it matters: The search_files tool accepts an unrestricted free-string path parameter, so the model can direct file system access anywhere rather than within an expected directory. This is excessive agency: the extension has file system reach beyond what its intended operation requires, and the MCP server runs with the same privileges as the client, so a manipulated or mistaken path could expose sensitive locations such as home directories or SSH keys.
-    Fix: Restrict the path parameter with an enum or pattern limited to expected directories, and launch the server in a sandbox with minimal file system privileges, providing an explicit mechanism for users to grant additional directory access when needed. Prefer a narrowly scoped file operation over an open-ended one.
-    Sources cited (checked against what was retrieved):
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
-      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
-      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...
-
-  get_file_info  [excessive_agency, OWASP LLM06]  MCP-R002
-    Why it matters: The get_file_info tool accepts an unrestricted free-string path, so the model can point it at any file on the host rather than a bounded set of expected locations. This is excessive agency: the extension's file-system permissions exceed what its intended operation requires, and it can reach sensitive locations such as home directories, SSH keys, or system directories. Because MCP servers run with the same privileges as the client, an unconstrained path parameter widens the blast radius of any misuse or prompt injection.
-    Fix: Restrict the path parameter with an enum or pattern that limits it to expected directories, and reject paths outside them. Run the server in a sandbox with minimal file-system privileges, and require explicit user grants for any additional directory access.
+  config (filesystem)  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The server exposes many tools whose path parameters are not restricted to the configured allowed directory, so an agent could read, write, move, or delete files outside the intended scope. This is excessive agency: the tools have broader filesystem permissions than their intended operation requires, and the auditor cannot confirm the boundary is enforced at runtime. Such over-broad access increases the impact of any prompt injection or misuse.
+    Fix: Enforce the configured allowed directories at runtime for every path parameter, rejecting any path that resolves outside them, and apply least-privilege filesystem access. Where possible, replace open-ended path handling with granular, purpose-specific tools and sandbox the server with minimal default privileges.
     Sources cited (checked against what was retrieved):
       - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
       - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...

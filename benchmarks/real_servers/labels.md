@@ -57,7 +57,7 @@ The benchmark config omits `--security-opt=no-new-privileges` because Snap Docke
 
 ## Current fixture results after rule changes
 
-These are deterministic rule results from the captured metadata fixtures. They do not rerun servers or the LLM explanation layer.
+These rule counts were confirmed by a fresh live Docker benchmark and matched the captured metadata fixture tests. The saved live reports also include generated explanations.
 
 | Server | Current findings | R001 findings | R002 findings | False positives identified | Missed problems from the table above |
 |---|---:|---:|---:|---:|---:|
