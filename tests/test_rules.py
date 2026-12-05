@@ -182,9 +182,25 @@ def test_allowed_directories_group_path_findings_without_suppressing_them():
     assert len(grouped) == 1
     assert grouped[0].target == "config (filesystem)"
     assert grouped[0].severity == "medium"
-    assert "/safe, /tmp" in grouped[0].evidence[0]
-    assert "2 tool(s)" in grouped[0].evidence[1]
+    assert "read_file: path" in grouped[0].evidence[0]
+    assert "move_file: source" in grouped[0].evidence[0]
+    assert "/safe, /tmp" in grouped[0].evidence[1]
     assert "depends on the server enforcing" in grouped[0].evidence[2]
+
+
+def test_r002_groups_all_tools_without_allowed_directories_at_highest_severity():
+    tools = [
+        make_tool("read_file", "Read a file.", {"path": {"type": "string"}}),
+        make_tool("list_files", "Lists all files on the system.", {"path": {"type": "string"}}),
+    ]
+    findings = run_rules(tools, {}, "git")
+    grouped = [finding for finding in findings if finding.rule_id == "MCP-R002"]
+    assert len(grouped) == 1
+    assert grouped[0].target == "config (git)"
+    assert grouped[0].severity == "high"
+    assert "read_file: path" in grouped[0].evidence[0]
+    assert "list_files: path" in grouped[0].evidence[0]
+    assert "No allowed_directories" in grouped[0].evidence[1]
 
 
 def test_allowed_directories_do_not_create_empty_path_finding():

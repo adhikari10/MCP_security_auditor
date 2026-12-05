@@ -234,23 +234,38 @@ def run_rules(tools: list[dict], server_entry: dict, server_name: str) -> list[F
         for rule in TOOL_RULES:
             findings.extend(rule(tool))
 
-    allowed_directories = server_entry.get("allowed_directories", [])
-    if allowed_directories:
-        path_findings = [f for f in findings if f.rule_id == "MCP-R002"]
-        if path_findings:
-            findings = [f for f in findings if f.rule_id != "MCP-R002"]
+    path_findings = [f for f in findings if f.rule_id == "MCP-R002"]
+    if path_findings:
+        findings = [f for f in findings if f.rule_id != "MCP-R002"]
+        severity_order = {"low": 0, "medium": 1, "high": 2}
+        severity = max(path_findings, key=lambda finding: severity_order[finding.severity]).severity
+        parameter_pattern = re.compile(r"parameter '([^']+)'")
+        affected = []
+        for finding in sorted(path_findings, key=lambda item: item.target):
+            parameters = sorted({
+                match.group(1)
+                for evidence in finding.evidence
+                if (match := parameter_pattern.search(evidence))
+            })
+            affected.append(f"{finding.target}: {', '.join(parameters)}")
+
+        evidence = [f"affected tools and parameters: {', '.join(affected)}"]
+        allowed_directories = server_entry.get("allowed_directories", [])
+        if allowed_directories:
             directories = ", ".join(str(path) for path in allowed_directories)
-            findings.append(Finding(
-                "MCP-R002",
-                "Configured path scope depends on server enforcement",
-                "medium",
-                f"config ({server_name})",
-                [
-                    f"configured allowed directories: {directories}",
-                    f"{len(path_findings)} tool(s) expose unrestricted path fields",
-                    "Protection depends on the server enforcing these boundaries; the auditor cannot verify runtime enforcement.",
-                ],
-            ))
+            evidence.append(f"configured allowed directories: {directories}")
+            evidence.append(
+                "Protection depends on the server enforcing these boundaries; the auditor cannot verify runtime enforcement."
+            )
+        else:
+            evidence.append("No allowed_directories are configured for this server entry.")
+        findings.append(Finding(
+            "MCP-R002",
+            "Unrestricted path parameters across server tools",
+            severity,
+            f"config ({server_name})",
+            evidence,
+        ))
 
     findings.extend(check_config_secrets(server_entry, server_name))
     return findings
