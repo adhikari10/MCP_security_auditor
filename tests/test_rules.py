@@ -212,8 +212,7 @@ def test_allowed_directories_do_not_create_empty_path_finding():
 
 EXPECTED = {
     ("MCP-R001", "delete_file"),
-    ("MCP-R002", "read_file"),
-    ("MCP-R002", "delete_file"),
+    ("MCP-R002", "config (vulnerable-test-server)"),
     ("MCP-R003", "get_weather"),
     ("MCP-R004", "config (vulnerable-test-server)"),
 }

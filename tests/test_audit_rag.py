@@ -60,7 +60,7 @@ async def test_audit_runs_fully_when_database_is_down(config, monkeypatch, capsy
     out = capsys.readouterr().out
 
     assert "MCP-R001  delete_file" in out
-    assert "MCP-R002  delete_file" in out
+    assert "MCP-R002  config (srv)" in out
     assert "MCP-R004  config (srv)" in out
     assert "Total findings: 3" in out
     assert "No findings: add" in out
@@ -119,9 +119,9 @@ async def test_findings_are_identical_with_and_without_explanations(config, monk
     with_rag = capsys.readouterr().out
 
     assert _findings_part(with_rag) == _findings_part(without)
-    # R001 and R002 on the same tool are merged, the config finding is separate.
-    assert with_rag.count("Why it matters: Explained.") == 2
-    assert len(llm.calls) == 2
+    # R002 is grouped per server, so R001, R002 and R004 explain separately.
+    assert with_rag.count("Why it matters: Explained.") == 3
+    assert len(llm.calls) == 3
     assert SECRET not in with_rag
     assert "sk-t" not in llm.sent_text() and "API_KEY" not in llm.sent_text()
 
