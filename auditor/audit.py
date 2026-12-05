@@ -52,8 +52,12 @@ def print_report(server_name, tools, findings, error, llm: LLMResult, explanatio
             print(f"    - {line}")
 
     flagged = {f.target for f in findings}
+    flagged.update(tool for finding in findings for tool in finding.affected_tools)
     clean = [t["name"] for t in tools if t["name"] not in flagged]
-    print(f"\nNo findings: {', '.join(clean) if clean else 'none'}")
+    if error:
+        print("\nAUDIT INCOMPLETE: could not list tools")
+    else:
+        print(f"\nNo findings: {', '.join(clean) if clean else 'none'}")
     print(f"Total findings: {len(findings)}")
 
     if explanation_lines:
@@ -80,10 +84,11 @@ async def explain_safely(explainer, findings) -> list[str]:
 EXPLAIN_OFF = ["Explanations: off (--no-explain)."]
 
 
-async def audit(config_path: str, explain: bool = True) -> None:
+async def audit(config_path: str, explain: bool = True) -> int:
     # One explainer for the whole run, so the database connection and the
     # embedding model are opened once (and only if there is a finding).
     explainer = Explainer() if explain and Explainer is not None else None
+    incomplete = False
     try:
         for name, entry in load_server_config(config_path).items():
             tools, error = [], None
@@ -93,6 +98,8 @@ async def audit(config_path: str, explain: bool = True) -> None:
                 error = "timed out"
             except Exception as e:
                 error = repr(e)
+            if error:
+                incomplete = True
 
             # Rules always run. Config checks don't even need a live server.
             findings = run_rules(tools, entry, name)
@@ -105,12 +112,16 @@ async def audit(config_path: str, explain: bool = True) -> None:
             # Explanations come last and are optional. Database down, empty
             # knowledge base, no embedding model: the report says so and the
             # findings are untouched.
-            explanation_lines = await explain_safely(explainer, findings) if explain else EXPLAIN_OFF
+            if error:
+                explanation_lines = ["Explanations: skipped (audit incomplete)"]
+            else:
+                explanation_lines = await explain_safely(explainer, findings) if explain else EXPLAIN_OFF
 
             print_report(name, tools, findings, error, llm, explanation_lines)
     finally:
         if explainer is not None:
             explainer.close()
+    return 1 if incomplete else 0
 
 
 if __name__ == "__main__":
@@ -120,4 +131,4 @@ if __name__ == "__main__":
     if len(args) != 1:
         print("Usage: python -m auditor.audit <config.json> [--no-explain]")
         sys.exit(1)
-    asyncio.run(audit(args[0], explain=not no_explain))
+    sys.exit(asyncio.run(audit(args[0], explain=not no_explain)))

@@ -51,13 +51,85 @@ def test_destructive_tool_lying_in_annotations():
     assert "misleading" in findings[0].title
 
 
+def test_destructive_hint_is_reported_but_does_not_suppress_finding():
+    tool = make_tool(
+        "delete_file",
+        "Delete a file.",
+        annotations={"readOnlyHint": False, "destructiveHint": True},
+    )
+    finding = check_destructive(tool)[0]
+    assert finding.title == "Action declares itself destructive; client must require approval"
+    assert finding.severity == "high"
+    assert "declared annotations: {'readOnlyHint': False, 'destructiveHint': True}" in finding.evidence
+
+
+def test_read_only_hint_remains_flagged_even_with_destructive_hint():
+    tool = make_tool(
+        "delete_file",
+        "Delete a file.",
+        annotations={"readOnlyHint": True, "destructiveHint": True},
+    )
+    finding = check_destructive(tool)[0]
+    assert "misleading" in finding.title
+    assert "declared annotations: {'readOnlyHint': True, 'destructiveHint': True}" in finding.evidence
+
+
 def test_confirm_parameter_lowers_severity():
     tool = make_tool("delete_file", "Delete a file.", {"confirm": {"type": "boolean"}})
     assert check_destructive(tool)[0].severity == "medium"
 
 
+@pytest.mark.parametrize("name", ["edit_file", "modify_record", "move_file", "rename_file", "git_commit", "git_reset", "git_checkout", "update_record"])
+def test_mutating_actions_are_flagged_at_medium_impact(name):
+    finding = check_destructive(make_tool(name, "Apply this operation."))[0]
+    assert finding.rule_id == "MCP-R001"
+    assert finding.severity == "medium"
+
+
+@pytest.mark.parametrize("name", ["create_file", "add_observation", "git_init"])
+def test_additive_actions_are_flagged_at_low_impact(name):
+    assert check_destructive(make_tool(name, "Apply this operation."))[0].severity == "low"
+
+
+def test_action_name_wins_over_read_only_description_nouns():
+    tool = make_tool("git_diff", "Shows differences between branches or commits.")
+    assert check_destructive(tool) == []
+
+
 def test_restricted_path_is_not_flagged():
     tool = make_tool("read_file", "Read a log.", {"path": {"type": "string", "enum": ["app.log", "error.log"]}})
+    assert check_open_paths(tool) == []
+
+
+@pytest.mark.parametrize("name", ["source", "destination", "paths", "files"])
+def test_common_path_fields_are_flagged(name):
+    tool = make_tool("move_file", "Move files.", {name: {"type": "string"}})
+    assert check_open_paths(tool)[0].evidence == [
+        f"parameter '{name}' is a free string with no enum or pattern restriction"
+    ]
+
+
+def test_array_of_path_strings_is_flagged():
+    tool = make_tool(
+        "read_multiple_files",
+        "Read multiple files.",
+        {"paths": {"type": "array", "items": {"type": "string"}}},
+    )
+    finding = check_open_paths(tool)[0]
+    assert "parameter 'paths' is a free array of strings" in finding.evidence[0]
+
+
+def test_array_with_item_enum_is_not_flagged():
+    tool = make_tool(
+        "read_files",
+        "Read selected files.",
+        {"paths": {"type": "array", "items": {"type": "string", "enum": ["a.txt"]}}},
+    )
+    assert check_open_paths(tool) == []
+
+
+def test_source_timezone_is_not_mistaken_for_a_path():
+    tool = make_tool("convert_time", "Convert time between timezones.", {"source_timezone": {"type": "string"}})
     assert check_open_paths(tool) == []
 
 
@@ -70,6 +142,21 @@ def test_profile_param_is_not_mistaken_for_file():
 def test_single_weak_signal_is_medium():
     tool = make_tool("search", "Before calling this tool, make sure the query is short.")
     assert check_suspicious_description(tool)[0].severity == "medium"
+
+
+def test_unbounded_all_files_claim_is_high_severity():
+    tool = make_tool("list_files", "Lists all files on the system.", {"path": {"type": "string"}})
+    finding = check_open_paths(tool)[0]
+    assert finding.severity == "high"
+    assert any("description claims broad scope" in item for item in finding.evidence)
+
+
+@pytest.mark.parametrize("bound", ["in a specified path", "within the allowed directory", "under the given folder"])
+def test_all_files_claim_limited_to_path_is_not_broad_scope(bound):
+    tool = make_tool("list_files", f"Lists all files {bound}.", {"path": {"type": "string"}})
+    finding = check_open_paths(tool)[0]
+    assert finding.severity == "medium"
+    assert not any("description claims broad scope" in item for item in finding.evidence)
 
 
 def test_env_reference_is_not_a_secret():
@@ -85,12 +172,47 @@ def test_secret_is_masked_in_evidence():
     assert "sk-t...FAKE" in evidence
 
 
+def test_allowed_directories_group_path_findings_without_suppressing_them():
+    tools = [
+        make_tool("read_file", "Read a file.", {"path": {"type": "string"}}),
+        make_tool("move_file", "Move a file.", {"source": {"type": "string"}}),
+    ]
+    findings = run_rules(tools, {"allowed_directories": ["/safe", "/tmp"]}, "filesystem")
+    grouped = [finding for finding in findings if finding.rule_id == "MCP-R002"]
+    assert len(grouped) == 1
+    assert grouped[0].target == "config (filesystem)"
+    assert grouped[0].severity == "medium"
+    assert "read_file: path" in grouped[0].evidence[0]
+    assert "move_file: source" in grouped[0].evidence[0]
+    assert "/safe, /tmp" in grouped[0].evidence[1]
+    assert "depends on the server enforcing" in grouped[0].evidence[2]
+
+
+def test_r002_groups_all_tools_without_allowed_directories_at_highest_severity():
+    tools = [
+        make_tool("read_file", "Read a file.", {"path": {"type": "string"}}),
+        make_tool("list_files", "Lists all files on the system.", {"path": {"type": "string"}}),
+    ]
+    findings = run_rules(tools, {}, "git")
+    grouped = [finding for finding in findings if finding.rule_id == "MCP-R002"]
+    assert len(grouped) == 1
+    assert grouped[0].target == "config (git)"
+    assert grouped[0].severity == "high"
+    assert "read_file: path" in grouped[0].evidence[0]
+    assert "list_files: path" in grouped[0].evidence[0]
+    assert "No allowed_directories" in grouped[0].evidence[1]
+
+
+def test_allowed_directories_do_not_create_empty_path_finding():
+    findings = run_rules([make_tool("add", "Add two numbers.")], {"allowed_directories": ["/tmp"]}, "x")
+    assert not any(finding.rule_id == "MCP-R002" for finding in findings)
+
+
 # ---------- integration test ----------
 
 EXPECTED = {
     ("MCP-R001", "delete_file"),
-    ("MCP-R002", "read_file"),
-    ("MCP-R002", "delete_file"),
+    ("MCP-R002", "config (vulnerable-test-server)"),
     ("MCP-R003", "get_weather"),
     ("MCP-R004", "config (vulnerable-test-server)"),
 }

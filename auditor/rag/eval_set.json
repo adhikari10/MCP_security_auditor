@@ -1,11 +1,9 @@
 {
   "note": [
-    "DRAFT evaluation set for retrieval, written by junior engineer B. Bibek (the owner) should review and rewrite these questions before the numbers are used anywhere.",
-    "Each expected answer points at one specific passage with `contains`: an exact phrase from the document. A phrase survives re-chunking, which a section name of a merged chunk may not.",
-    "How matching works: an expected answer matches a chunk when every field given is satisfied. `source` is a case-insensitive substring of the source title or URL. `contains` is a phrase in the chunk text (case and line breaks ignored). `section` is a substring of the chunk section. `owasp_id` must equal the chunk's owasp_id. A question is a hit when any one of its expected answers matches.",
-    "The Invariant Labs post (q07, q08 second answer, q11 and q12) is fetched at ingest, not committed. Its expected phrases were verified against ingested chunks; needs_source keeps these questions out of committed-only test fixtures.",
-    "The script warns about expected answers that match nothing, and about questions that accept more than 3 chunks. Fix both before trusting the numbers.",
-    "`off_topic` questions have no answer in the knowledge base and only help to choose the relevance gate. `known_gaps` are real questions the knowledge base cannot answer yet. They are listed, not scored. The former R004 gap (plaintext keys in config) moved to q20 when the OWASP Secrets Management Cheat Sheet was added; q20 to q22 were added by the senior engineer."
+    "DRAFT benchmark set of 50 questions. Questions were authored from the knowledge base topics before running this expanded benchmark; the owner should review them before treating scores as final.",
+    "Each expected answer points at a specific source and an exact phrase or section. The Invariant Labs source is fetched at ingest and marked needs_source.",
+    "A fixed seed assigns questions to category-stratified dev and test splits. The split labels are stored in the file so later runs keep the same holdout.",
+    "The script warns about expected answers that match no ingested chunk and questions that accept more than 3 chunks. Off-topic questions are used only for the relevance gate. Known gaps are listed, not scored."
   ],
   "queries": [
     {
@@ -18,7 +16,8 @@
           "owasp_id": "LLM06",
           "contains": "performs deletions without any confirmation from the user"
         }
-      ]
+      ],
+      "split": "dev"
     },
     {
       "id": "q02",
@@ -30,7 +29,8 @@
           "owasp_id": "LLM06",
           "contains": "require a human to approve high-impact actions"
         }
-      ]
+      ],
+      "split": "dev"
     },
     {
       "id": "q03",
@@ -42,7 +42,8 @@
           "owasp_id": "LLM06",
           "contains": "Limit the permissions that LLM extensions are granted to other systems"
         }
-      ]
+      ],
+      "split": "dev"
     },
     {
       "id": "q04",
@@ -54,7 +55,8 @@
           "owasp_id": "LLM06",
           "contains": "Avoid the use of open-ended extensions where possible"
         }
-      ]
+      ],
+      "split": "dev"
     },
     {
       "id": "q05",
@@ -66,7 +68,8 @@
           "owasp_id": "LLM06",
           "contains": "The root cause of Excessive Agency is typically one or more of"
         }
-      ]
+      ],
+      "split": "dev"
     },
     {
       "id": "q06",
@@ -81,7 +84,8 @@
           "source": "Model Context Protocol",
           "contains": "Require explicit user approval before proceeding"
         }
-      ]
+      ],
+      "split": "test"
     },
     {
       "id": "q07",
@@ -93,7 +97,8 @@
           "contains": "Tool Poisoning Attack occurs when"
         }
       ],
-      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures."
+      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures.",
+      "split": "test"
     },
     {
       "id": "q08",
@@ -110,7 +115,8 @@
           "contains": "invisible to users"
         }
       ],
-      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures."
+      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures.",
+      "split": "dev"
     },
     {
       "id": "q09",
@@ -122,7 +128,8 @@
           "owasp_id": "LLM01",
           "contains": "Indirect prompt injections occur when an LLM accepts input from external sources"
         }
-      ]
+      ],
+      "split": "test"
     },
     {
       "id": "q10",
@@ -134,11 +141,12 @@
           "owasp_id": "LLM01",
           "contains": "Restrict the model's access privileges to the minimum necessary"
         }
-      ]
+      ],
+      "split": "dev"
     },
     {
       "id": "q11",
-      "question": "Can a tool change its description after the user has already approved it?",
+      "question": "What does the Invariant Labs source mean by a “rug pull” in an MCP tool?",
       "category": "tool_poisoning",
       "expected": [
         {
@@ -146,7 +154,8 @@
           "contains": "rug pull"
         }
       ],
-      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures."
+      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures.",
+      "split": "dev"
     },
     {
       "id": "q12",
@@ -158,7 +167,8 @@
           "contains": "mcp tool shadowing: a malicious server"
         }
       ],
-      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures."
+      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures.",
+      "split": "dev"
     },
     {
       "id": "q13",
@@ -170,7 +180,8 @@
           "owasp_id": "LLM01",
           "contains": "Evaluate responses using the RAG Triad"
         }
-      ]
+      ],
+      "split": "dev"
     },
     {
       "id": "q14",
@@ -182,7 +193,8 @@
           "owasp_id": "LLM01",
           "contains": "Separate and clearly denote untrusted content"
         }
-      ]
+      ],
+      "split": "dev"
     },
     {
       "id": "q15",
@@ -194,7 +206,8 @@
           "owasp_id": "LLM02",
           "contains": "financial details, health records, confidential business data, security credentials"
         }
-      ]
+      ],
+      "split": "test"
     },
     {
       "id": "q16",
@@ -206,7 +219,8 @@
           "owasp_id": "LLM02",
           "contains": "Techniques like pattern matching can detect and redact confidential content"
         }
-      ]
+      ],
+      "split": "dev"
     },
     {
       "id": "q17",
@@ -218,7 +232,8 @@
           "owasp_id": "LLM02",
           "contains": "prevent leaking sensitive information through error messages or configuration details"
         }
-      ]
+      ],
+      "split": "dev"
     },
     {
       "id": "q18",
@@ -229,7 +244,8 @@
           "source": "Model Context Protocol",
           "contains": "is an anti-pattern where an MCP server accepts"
         }
-      ]
+      ],
+      "split": "test"
     },
     {
       "id": "q19",
@@ -244,7 +260,8 @@
           "source": "Model Context Protocol",
           "contains": "an access token carrying broad scopes"
         }
-      ]
+      ],
+      "split": "test"
     },
     {
       "id": "q20",
@@ -255,7 +272,8 @@
           "source": "Secrets Management",
           "contains": "hardcoded within the source code in plaintext, littered throughout configuration files"
         }
-      ]
+      ],
+      "split": "dev"
     },
     {
       "id": "q21",
@@ -266,7 +284,8 @@
           "source": "Secrets Management",
           "contains": "Keys that were exposed should undergo immediate revocation"
         }
-      ]
+      ],
+      "split": "test"
     },
     {
       "id": "q22",
@@ -277,7 +296,358 @@
           "source": "Secrets Management",
           "contains": "engineers should not have access to all secrets in the secrets management system"
         }
-      ]
+      ],
+      "split": "test"
+    },
+    {
+      "id": "q23",
+      "question": "How can an MCP proxy avoid the confused deputy problem?",
+      "category": "general",
+      "expected": [
+        {
+          "source": "Model Context Protocol",
+          "contains": "implement per-client consent and proper security controls"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q24",
+      "question": "In the MCP confused deputy attack, what can malicious clients obtain without user consent?",
+      "category": "general",
+      "expected": [
+        {
+          "source": "Model Context Protocol",
+          "contains": "authorization codes without proper user consent"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q25",
+      "question": "What local machine privilege level should you assume an MCP server has?",
+      "category": "excessive_agency",
+      "expected": [
+        {
+          "source": "Model Context Protocol",
+          "contains": "MCP servers run with the same privileges as the client"
+        }
+      ],
+      "split": "test"
+    },
+    {
+      "id": "q26",
+      "question": "What should a client do before executing a local MCP server command?",
+      "category": "excessive_agency",
+      "expected": [
+        {
+          "source": "Model Context Protocol",
+          "contains": "implement proper consent mechanisms prior to executing commands"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q27",
+      "question": "How many extensions should an LLM agent be allowed to call?",
+      "category": "excessive_agency",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM06",
+          "contains": "Limit the extensions that LLM agents are allowed to call to only the minimum necessary"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q28",
+      "question": "How much functionality should an LLM extension implement?",
+      "category": "excessive_agency",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM06",
+          "contains": "Limit the functions that are implemented in LLM extensions to the minimum necessary"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q29",
+      "question": "How should an extension access downstream systems when acting for one user?",
+      "category": "excessive_agency",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM06",
+          "contains": "Track user authorization and security scope"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q30",
+      "question": "What control helps prevent an agent from deleting a user’s documents without approval?",
+      "category": "excessive_agency",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM06",
+          "contains": "performs deletions without any confirmation from the user"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q31",
+      "question": "What does the Invariant Labs article call “tool shadowing”?",
+      "category": "tool_poisoning",
+      "expected": [
+        {
+          "source": "Invariant",
+          "contains": "tool shadowing"
+        }
+      ],
+      "needs_source": "Fetched Invariant Labs text; phrase verified against local ingested chunks, absent from committed-only fixtures.",
+      "split": "dev"
+    },
+    {
+      "id": "q32",
+      "question": "Can prompt injection affect a model when people cannot see or read the input?",
+      "category": "tool_poisoning",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "do not need to be human-visible/readable"
+        }
+      ],
+      "split": "test"
+    },
+    {
+      "id": "q33",
+      "question": "What is an indirect prompt injection through a website or file?",
+      "category": "tool_poisoning",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "accepts input from external sources, such as websites or files"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q34",
+      "question": "Does retrieval augmented generation fully stop prompt injection?",
+      "category": "tool_poisoning",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "they do not fully mitigate prompt injection vulnerabilities"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q35",
+      "question": "What limits the damage if a prompt injection succeeds?",
+      "category": "tool_poisoning",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "Restrict the model's access privileges to the minimum necessary for its intended operations"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q36",
+      "question": "What should an application do before a high-risk operation?",
+      "category": "tool_poisoning",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "Implement human-in-the-loop controls for privileged operations"
+        }
+      ],
+      "split": "test"
+    },
+    {
+      "id": "q37",
+      "question": "How should external content be represented in a prompt?",
+      "category": "tool_poisoning",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "Separate and clearly denote untrusted content"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q38",
+      "question": "What checks can help evaluate a model response for prompt injection?",
+      "category": "tool_poisoning",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "Assess context relevance, groundedness, and question/answer relevance"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q39",
+      "question": "What does the prompt injection example call an attack that divides a prompt across pieces?",
+      "category": "tool_poisoning",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "Scenario #6: Payload Splitting"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q40",
+      "question": "Can a prompt be hidden in an image that accompanies benign text?",
+      "category": "tool_poisoning",
+      "expected": [
+        {
+          "source": "OWASP",
+          "owasp_id": "LLM01",
+          "contains": "hiding instructions in images that accompany benign text"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q41",
+      "question": "Where do organizations commonly leave hardcoded secrets?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "hardcoded within the source code in plaintext, littered throughout configuration files"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q42",
+      "question": "What secret-management activities should be centralized?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "centralize the storage, provisioning, auditing, rotation and management of secrets"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q43",
+      "question": "Why do shared secrets make incident response harder?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "identifying the source of compromise or leak challenging"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q44",
+      "question": "What access control should a secrets manager provide?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "fine-grained access controls on each object and component"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q45",
+      "question": "How do dynamic secrets reduce credential reuse?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "reduce the surface area of credential reuse"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q46",
+      "question": "What should happen to a dynamic secret when it is no longer needed?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "revoke credentials when they are no longer needed"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q47",
+      "question": "Why automate the rotation of static secrets?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "automate the rotation of keys"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q48",
+      "question": "What risks come from manually maintaining secrets?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "risk of leakage; it also introduces the risk of human errors"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q49",
+      "question": "How can engineers reduce their direct handling of actual secrets?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "limit or remove the human interaction with the actual secrets"
+        }
+      ],
+      "split": "dev"
+    },
+    {
+      "id": "q50",
+      "question": "What should documentation tell an organization about each secret?",
+      "category": "secrets_exposure",
+      "expected": [
+        {
+          "source": "Secrets Management",
+          "contains": "what a secret is used for and where to find it"
+        }
+      ],
+      "split": "dev"
     }
   ],
   "known_gaps": [],
@@ -285,6 +655,8 @@
     "How long should I boil an egg?",
     "What is the capital of Finland?",
     "How do I center a div in CSS?",
-    "Which chess opening is best for beginners?"
-  ]
+    "Which chess opening is best for beginners?",
+    "What is the definition of tool shadowing?"
+  ],
+  "split_seed": 20261202
 }

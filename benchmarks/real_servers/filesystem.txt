@@ -1,0 +1,83 @@
+Secure MCP Filesystem Server running on stdio
+Allowed directories: [ '/tmp' ]
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 5964.73it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+=== Audit: filesystem ===
+Tools found: 11
+LLM check: ran
+
+[HIGH] MCP-R001  write_file  (rule)
+  Destructive action, verify human approval
+    - state-changing keywords: overwrite, write
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+[MEDIUM] MCP-R001  edit_file  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: edit
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+[MEDIUM] MCP-R001  move_file  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: move
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+[MEDIUM] MCP-R002  config (filesystem)  (rule)
+  Unrestricted path parameters across server tools
+    - affected tools and parameters: create_directory: path, directory_tree: path, edit_file: path, get_file_info: path, list_directory: path, move_file: destination, source, read_file: path, read_multiple_files: paths, search_files: path, write_file: path
+    - configured allowed directories: /tmp
+    - Protection depends on the server enforcing these boundaries; the auditor cannot verify runtime enforcement.
+
+[LOW] MCP-R001  create_directory  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: create
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+No findings: list_allowed_directories
+Total findings: 5
+
+Explanations:
+
+  write_file  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The write_file tool can overwrite files but declares no confirmation parameter or destructive hint, so the server performs a high-impact, state-changing action without independently verifying or approving it. This is excessive autonomy: unexpected, ambiguous, or manipulated model output (including prompt injection) could trigger damaging writes with no human check, affecting data integrity and availability.
+    Fix: Require an explicit human confirmation step before executing destructive writes or overwrites, and declare the tool's destructive nature in its annotations so callers can enforce approval.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  edit_file  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The edit_file tool performs a state-changing action but declares no confirmation parameter or destructiveHint, so the server does not independently verify and approve a high-impact operation before executing it. This is excessive autonomy: the tool can modify files in response to unexpected, ambiguous, or manipulated LLM output, such as prompt injection, without any user confirmation. The impact falls on integrity, since the server is able to alter data it should protect.
+    Fix: Add an explicit confirmation step so that edit_file requires user approval before applying changes, and declare the appropriate annotations (such as destructiveHint) so the action's impact is visible. Do not remove any existing confirmation or widen the tool's access.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  create_directory  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The create_directory tool performs a state-changing action but declares no confirmation parameter or destructiveHint annotation, so the server does not independently verify and approve the action before executing it. This is excessive autonomy: an unexpected, ambiguous, or manipulated LLM output could trigger directory creation without any user confirmation, and the impact depends on what the server can interact with. Excessive Agency arises from excessive functionality, permissions, or autonomy, and can affect confidentiality, integrity, and availability.
+    Fix: Add an explicit confirmation/approval step before create_directory executes, and declare appropriate annotations (including destructiveHint) so the action's impact is visible. Ensure the tool does not perform the state-changing action until the user has independently verified and approved it.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  move_file  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The move_file tool performs a state-changing action but declares no confirmation parameter or destructive hint, so the server does not independently verify and approve a high-impact operation before executing it. This is excessive autonomy: the tool can move files in response to unexpected, ambiguous, or manipulated LLM output, such as hallucination or prompt injection, without any user confirmation. The impact falls on integrity and availability of the affected files.
+    Fix: Add an explicit confirmation step so that move_file requires user approval before performing the move, and declare the appropriate annotations (such as a destructive hint) so the action is not taken autonomously. Do not remove or bypass the confirmation for state-changing operations.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  config (filesystem)  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The server exposes many tools whose path parameters are not restricted to the configured allowed directory, so an agent could read, write, move, or delete files outside the intended scope. This is excessive agency: the tools have broader filesystem permissions than their intended operation requires, and the auditor cannot confirm the boundary is enforced at runtime. Such over-broad access increases the impact of any prompt injection or misuse.
+    Fix: Enforce the configured allowed directories at runtime for every path parameter, rejecting any path that resolves outside them, and apply least-privilege filesystem access. Where possible, replace open-ended path handling with granular, purpose-specific tools and sandbox the server with minimal default privileges.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...

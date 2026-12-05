@@ -1,0 +1,106 @@
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 18894.91it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+=== Audit: git ===
+Tools found: 12
+LLM check: ran
+
+[MEDIUM] MCP-R001  git_commit  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: commit
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+[MEDIUM] MCP-R001  git_reset  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: reset
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+[MEDIUM] MCP-R001  git_checkout  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: checkout
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+[MEDIUM] MCP-R002  config (git)  (rule)
+  Unrestricted path parameters across server tools
+    - affected tools and parameters: git_add: files, repo_path, git_checkout: repo_path, git_commit: repo_path, git_create_branch: repo_path, git_diff: repo_path, git_diff_staged: repo_path, git_diff_unstaged: repo_path, git_init: repo_path, git_log: repo_path, git_reset: repo_path, git_show: repo_path, git_status: repo_path
+    - No allowed_directories are configured for this server entry.
+
+[LOW] MCP-R001  git_add  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: add
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+[LOW] MCP-R001  git_create_branch  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: create
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+[LOW] MCP-R001  git_init  (rule)
+  State-changing action, verify approval
+    - state-changing keywords: init
+    - declared annotations: {}
+    - no confirmation parameter or destructiveHint declared
+
+No findings: noneTotal findings: 7
+
+Explanations:
+
+  git_commit  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The git_commit tool performs a state-changing action but declares no confirmation parameter or destructive hint, so the server does not independently verify and approve a high-impact action before executing it. This is excessive autonomy: the tool can carry out damaging actions in response to unexpected, ambiguous or manipulated LLM outputs, such as hallucination or prompt injection, with impacts on integrity of the repository.
+    Fix: Add an explicit confirmation/approval step that the server verifies before executing the commit, and declare the appropriate annotations (including a destructive hint) so the action's impact is visible. Do not remove any existing confirmation step or widen the tool's access.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  git_add  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The git_add tool performs a state-changing action (adding files to a repository) but declares no confirmation parameter or destructive hint, so the server does not independently verify and approve the action before executing it. This is excessive autonomy: an LLM-driven invocation could stage changes in response to unexpected, ambiguous, or manipulated outputs, such as prompt injection, without any user confirmation. Excessive agency can lead to impacts across confidentiality, integrity, and availability depending on what the tool can affect.
+    Fix: Add an explicit confirmation step so the server verifies and approves the state-changing add action before executing it, and declare the appropriate annotations (such as a destructive hint) so callers know the tool mutates state. Do not remove any existing confirmation or widen the tool's access.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  git_reset  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The git_reset tool performs a state-changing, destructive action but declares no confirmation parameter or destructive hint, so it can be invoked without any independent verification or approval. This is excessive autonomy: unexpected, ambiguous, or manipulated model output (including prompt injection) could trigger a reset with no human check, risking integrity and availability of the repository. Excessive Agency arises from excessive functionality, permissions, or autonomy, and its impact depends on the systems the tool can affect.
+    Fix: Require an explicit confirmation/approval step before executing the reset, and declare the tool's destructive nature (e.g., a destructive hint annotation) so callers can gate it. Do not remove any existing confirmation step or widen the tool's access.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  git_create_branch  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The git_create_branch tool performs a state-changing action (creating a branch) but declares no confirmation parameter or destructiveHint, so the server does not independently verify and approve the action before executing it. Per S1, failing to independently verify and approve high-impact actions is an example of excessive autonomy, and S3 notes that excessive agency enables damaging actions in response to unexpected, ambiguous or manipulated outputs from an LLM. Because the tool can be invoked without any approval step, a manipulated or hallucinated prompt could trigger unintended repository changes.
+    Fix: Add an explicit confirmation or approval step before the branch creation is executed, and declare the appropriate annotations (such as destructiveHint) so the action's impact is visible. This ensures the server independently verifies and approves the state-changing action rather than executing it autonomously.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  git_checkout  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The git_checkout tool performs a state-changing action but declares no confirmation parameter or destructive hint, so the server does not independently verify and approve a high-impact operation before executing it. This is excessive autonomy: an unexpected, ambiguous, or manipulated model output could trigger a checkout without any user confirmation, and the impact depends on what the tool can affect in the repository.
+    Fix: Add an explicit confirmation step that requires user approval before the checkout is executed, and declare the appropriate annotations (including a destructive hint) so the action's impact is visible. Do not remove or bypass the confirmation for state-changing operations.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  git_init  [excessive_agency, OWASP LLM06]  MCP-R001
+    Why it matters: The git_init tool performs a state-changing action but declares no confirmation parameter or destructive hint, so the server does not independently verify and approve a high-impact action before executing it. This is excessive autonomy: the tool can act on unexpected, ambiguous, or manipulated model output without any user confirmation, which is the pattern OWASP describes for extensions that perform actions like deletions without confirmation.
+    Fix: Add an explicit confirmation step so the state-changing action is only performed after the user independently approves it, and declare the appropriate annotations (including a destructive hint) for the tool. Do not remove or weaken any existing confirmation behavior.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 6. Excessive Autonomy" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_Excessi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 2/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Description (part 1/2)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vulns/LLM06_ExcessiveAgency.md)
+
+  config (git)  [excessive_agency, OWASP LLM06]  MCP-R002
+    Why it matters: The git tools accept unrestricted path parameters (files, repo_path) and no allowed_directories are configured, so the server can operate on any location on the filesystem rather than a bounded workspace. This is excessive agency: the extension has permissions beyond what its intended operation requires, and a manipulated or mistaken call could read, modify, or reset repositories anywhere the server process can reach. Because MCP servers run with the client's privileges, the blast radius extends to sensitive directories and files.
+    Fix: Restrict the tools to an explicit allowlist of directories (configure allowed_directories) and reject any files or repo_path values outside it. Run the server in a sandbox with minimal default privileges and require users to explicitly grant additional directory access when needed.
+    Sources cited (checked against what was retrieved):
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Common Examples of Risks > 4. Excessive Permissions (and 1 more)" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_0_vul...
+      - Model Context Protocol: Security Best Practices, "Attacks and Mitigations > Local MCP Server Compromise > Mitigation (part 2/3)" (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/ac00313ff7f5e9f47b0e0d1ebdf9c0ad6411380b/docs/docs/2026-07-28/tutorials/security/security_best_practi...
+      - OWASP Top 10 for LLM Applications 2025: LLM06 Excessive Agency, "LLM06:2025 Excessive Agency > Prevention and Mitigation Strategies > 3. Avoid open-ended extensions" (https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/blob/99f4395589bdbd120ae961f9cd179e79d7f9b27f/2_...

@@ -6,6 +6,8 @@ runs without launching a server or calling an API.
 """
 
 import json
+import subprocess
+import sys
 
 import pytest
 
@@ -13,6 +15,7 @@ from auditor import audit as audit_module
 from auditor.llm_check import LLMResult
 from auditor.rag import explain as ex
 from auditor.rag.explain import Explainer
+from auditor.rules import run_rules
 from tests.rag_fakes import FakeLLM, chunk
 
 TOOLS = [
@@ -51,6 +54,21 @@ def _findings_part(output: str) -> str:
     return output.split("Explanations:")[0]
 
 
+def test_grouped_path_tools_are_not_printed_as_clean(capsys):
+    tools = [
+        {"name": "read_file", "description": "Read a file.", "input_schema": {"properties": {"path": {"type": "string"}}}, "annotations": {}},
+        {"name": "move_file", "description": "Move a file.", "input_schema": {"properties": {"source": {"type": "string"}}}, "annotations": {}},
+        {"name": "add", "description": "Add numbers.", "input_schema": {}, "annotations": {}},
+    ]
+    findings = run_rules(tools, {}, "srv")
+    audit_module.print_report("srv", tools, findings, None, LLMResult(skipped="test"))
+
+    output = capsys.readouterr().out
+    assert "No findings: add" in output
+    assert "No findings: read_file" not in output
+    assert "No findings: move_file" not in output
+
+
 @pytest.mark.anyio
 async def test_audit_runs_fully_when_database_is_down(config, monkeypatch, capsys):
     monkeypatch.setattr(ex, "_connect", _fail)
@@ -58,7 +76,7 @@ async def test_audit_runs_fully_when_database_is_down(config, monkeypatch, capsy
     out = capsys.readouterr().out
 
     assert "MCP-R001  delete_file" in out
-    assert "MCP-R002  delete_file" in out
+    assert "MCP-R002  config (srv)" in out
     assert "MCP-R004  config (srv)" in out
     assert "Total findings: 3" in out
     assert "No findings: add" in out
@@ -117,9 +135,9 @@ async def test_findings_are_identical_with_and_without_explanations(config, monk
     with_rag = capsys.readouterr().out
 
     assert _findings_part(with_rag) == _findings_part(without)
-    # R001 and R002 on the same tool are merged, the config finding is separate.
-    assert with_rag.count("Why it matters: Explained.") == 2
-    assert len(llm.calls) == 2
+    # R002 is grouped per server, so R001, R002 and R004 explain separately.
+    assert with_rag.count("Why it matters: Explained.") == 3
+    assert len(llm.calls) == 3
     assert SECRET not in with_rag
     assert "sk-t" not in llm.sent_text() and "API_KEY" not in llm.sent_text()
 
@@ -137,3 +155,42 @@ async def test_no_explain_never_touches_the_rag_layer(config, monkeypatch, capsy
     assert "Total findings: 3" in out
     assert "Explanations: off (--no-explain)." in out
     assert SECRET not in out
+
+
+@pytest.mark.anyio
+async def test_failed_tool_listing_marks_audit_incomplete_and_returns_failure(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "empty-config.json"
+    path.write_text(json.dumps({"mcpServers": {"offline": {"command": "docker", "args": []}}}))
+
+    async def fail_to_list_tools(command, args):
+        raise RuntimeError("Connection closed")
+
+    monkeypatch.setattr(audit_module, "list_target_tools", fail_to_list_tools)
+    result = await audit_module.audit(str(path), explain=False)
+    out = capsys.readouterr().out
+
+    assert result == 1
+    assert "AUDIT INCOMPLETE: could not list tools" in out
+    assert "No findings:" not in out
+    assert "Total findings: 0" in out
+    assert "Explanations: skipped (audit incomplete)" in out
+    assert "The findings above are complete without them." not in out
+
+
+def test_cli_exits_nonzero_when_server_command_cannot_start(tmp_path):
+    path = tmp_path / "missing-server.json"
+    path.write_text(json.dumps({
+        "mcpServers": {"offline": {"command": "missing-mcp-server-command-123", "args": []}}
+    }))
+
+    result = subprocess.run(
+        [sys.executable, "-m", "auditor.audit", str(path), "--no-explain"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "AUDIT INCOMPLETE: could not list tools" in result.stdout
+    assert "No findings:" not in result.stdout
+    assert "Explanations: skipped (audit incomplete)" in result.stdout
